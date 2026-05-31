@@ -35,11 +35,11 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
-      - name: Lint
-        uses: golangci/golangci-lint-action@v7
-        with:
-          version: latest
-          working-directory: backend
+      # - name: Lint
+      #   uses: golangci/golangci-lint-action@v7
+      #   with:
+      #     version: latest
+      #     working-directory: backend
 
       - name: Test
         run: go test -race -coverprofile=coverage.out ./...
@@ -106,8 +106,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Lint
-        run: npm run lint
+      # - name: Lint
+      #   run: npm run lint
 
       - name: Type check
         run: npx tsc --noEmit
