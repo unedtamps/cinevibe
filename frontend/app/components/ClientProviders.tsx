@@ -1,0 +1,12 @@
+"use client";
+
+import { AuthProvider } from "../lib/auth-context";
+import { RoomPresenceProvider } from "../lib/room-presence";
+
+export function ClientProviders({ children }: { children: React.ReactNode }) {
+  return (
+    <AuthProvider>
+      <RoomPresenceProvider>{children}</RoomPresenceProvider>
+    </AuthProvider>
+  );
+}

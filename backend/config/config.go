@@ -1,0 +1,93 @@
+package config
+
+import (
+	"os"
+	"time"
+)
+
+type Config struct {
+	Port        string
+	Env         string
+	DatabaseDSN string
+	Redis       RedisConfig
+	JWT         JWTConfig
+	LiveKit     LiveKitConfig
+	OAuth       OAuthConfig
+	FrontendURL string
+}
+
+type RedisConfig struct {
+	Addr     string
+	Password string
+	DB       int
+}
+
+type JWTConfig struct {
+	Secret    string
+	AccessTTL time.Duration
+}
+
+type LiveKitConfig struct {
+	Host      string
+	APIKey    string
+	APISecret string
+}
+
+type OAuthConfig struct {
+	Google OAuthProviderConfig
+}
+
+type OAuthProviderConfig struct {
+	ClientID     string
+	ClientSecret string
+	RedirectURL  string
+}
+
+func Load() *Config {
+	ttl, _ := time.ParseDuration(getEnv("JWT_ACCESS_TTL", "24h"))
+
+	return &Config{
+		Port: getEnv("BACKEND_PORT", "8080"),
+		Env:  getEnv("ENV", "development"),
+		DatabaseDSN: getEnv(
+			"DATABASE_URL",
+			"postgres://cinevibe:cinevibe@localhost:5432/cinevibe?sslmode=disable",
+		),
+		Redis: RedisConfig{
+			Addr:     getEnv("REDIS_ADDR", "localhost:6379"),
+			Password: getEnv("REDIS_PASSWORD", ""),
+			DB:       0,
+		},
+		JWT: JWTConfig{
+			Secret:    getEnv("JWT_SECRET", "change-me"),
+			AccessTTL: ttl,
+		},
+		LiveKit: LiveKitConfig{
+			Host:      getEnv("LIVEKIT_HOST", "http://localhost:7880"),
+			APIKey:    getEnv("LIVEKIT_API_KEY", "dev_key"),
+			APISecret: getEnv("LIVEKIT_API_SECRET", "dev_secret"),
+		},
+		OAuth: OAuthConfig{
+			Google: OAuthProviderConfig{
+				ClientID:     getEnv("GOOGLE_CLIENT_ID", ""),
+				ClientSecret: getEnv("GOOGLE_CLIENT_SECRET", ""),
+				RedirectURL: getEnv(
+					"GOOGLE_REDIRECT_URL",
+					"http://localhost:8080/api/auth/google/callback",
+				),
+			},
+		},
+		FrontendURL: getEnv("FRONTEND_URL", "http://localhost:3000"),
+	}
+}
+
+func (c *Config) IsDevelopment() bool {
+	return c.Env == "development"
+}
+
+func getEnv(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}

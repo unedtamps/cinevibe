@@ -1,0 +1,61 @@
+services:
+  postgres:
+    container_name: cinevibe-postgres
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: cinevibe
+      POSTGRES_USER: cinevibe
+      POSTGRES_PASSWORD: cinevibe
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cinevibe"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    container_name: cinevibe-redis
+    image: redis:8.6-alpine
+    ports:
+      - "6381:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    container_name: cinevibe-backend
+    image: cinevibe-backend
+    ports:
+      - "8999:8999"
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8999/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  frontend:
+    container_name: cinevibe-frontend
+    image: cinevibe-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pgdata:
