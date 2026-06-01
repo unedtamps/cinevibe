@@ -9,7 +9,6 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_LIVEKIT_URL
-ARG NEXT_PUBLIC_TMDB_API_KEY
 RUN npm run build
 
 FROM node:20-alpine AS runner

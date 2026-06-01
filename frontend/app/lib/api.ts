@@ -133,6 +133,11 @@ export const api = {
       body: JSON.stringify({ locked }),
     }),
 
+  searchMovies: (query: string) =>
+    request<{ movies: TMDBMovie[] }>(
+      `/movies/search?q=${encodeURIComponent(query)}`,
+    ),
+
   getMe: () =>
     request<{
       user: {
@@ -150,9 +155,6 @@ export const api = {
     request<{ message: string }>("/auth/logout", { method: "POST" }),
 };
 
-const TMDB_BASE = "https://api.themoviedb.org/3";
-const TMDB_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
-
 export interface TMDBMovie {
   id: number;
   title: string;
@@ -161,17 +163,6 @@ export interface TMDBMovie {
   genre_ids: number[];
   overview: string;
   vote_average: number;
-}
-
-export async function searchMovies(query: string): Promise<TMDBMovie[]> {
-  if (!query.trim() || !TMDB_KEY) return [];
-  const res = await fetch(
-    `${TMDB_BASE}/search/movie?query=${encodeURIComponent(query)}&include_adult=false&language=en-US&page=1`,
-    { headers: { Authorization: `Bearer ${TMDB_KEY}`, accept: "application/json" } },
-  );
-  if (!res.ok) return [];
-  const data = await res.json();
-  return (data.results || []).slice(0, 10);
 }
 
 export const TMDBGenres: Record<number, string> = {

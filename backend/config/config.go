@@ -14,6 +14,12 @@ type Config struct {
 	LiveKit     LiveKitConfig
 	OAuth       OAuthConfig
 	FrontendURL string
+	TMDB        TMDBConfig
+}
+
+type TMDBConfig struct {
+	APIKey  string
+	BaseURL string
 }
 
 type RedisConfig struct {
@@ -78,6 +84,10 @@ func Load() *Config {
 			},
 		},
 		FrontendURL: getEnv("FRONTEND_URL", "http://localhost:3000"),
+		TMDB: TMDBConfig{
+			APIKey:  getEnv("TMDB_API_KEY", ""),
+			BaseURL: getEnv("TMDB_API_URL", "https://api.themoviedb.org/3"),
+		},
 	}
 }
 

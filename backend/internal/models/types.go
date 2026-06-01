@@ -103,6 +103,20 @@ type ErrorResponse struct {
 	Message string `json:"message,omitempty"`
 }
 
+type TMDBSearchMovie struct {
+	ID          int     `json:"id"`
+	Title       string  `json:"title"`
+	PosterPath  *string `json:"poster_path"`
+	ReleaseDate string  `json:"release_date"`
+	GenreIDs    []int   `json:"genre_ids"`
+	Overview    string  `json:"overview"`
+	VoteAverage float64 `json:"vote_average"`
+}
+
+type MoviesSearchResponse struct {
+	Movies []TMDBSearchMovie `json:"movies"`
+}
+
 // WebSocket message types
 
 type WSMessage struct {

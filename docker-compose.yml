@@ -29,7 +29,10 @@ services:
 
   backend:
     container_name: cinevibe-backend
-    image: cinevibe-backend
+    image: unedotamps/cinevibe-backend
+    build:
+      context: backend
+      dockerfile: Dockerfile
     ports:
       - "8999:8999"
     env_file:
@@ -40,7 +43,8 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8999/health || exit 1"]
+      test:
+        ["CMD-SHELL", "wget -qO- http://localhost:8999/api/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -48,7 +52,13 @@ services:
 
   frontend:
     container_name: cinevibe-frontend
-    image: cinevibe-frontend
+    image: unedotamps/cinevibe-frontend
+    build:
+      context: frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+        NEXT_PUBLIC_LIVEKIT_URL: ${NEXT_PUBLIC_LIVEKIT_URL}
     ports:
       - "3000:3000"
     environment:

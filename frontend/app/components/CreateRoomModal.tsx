@@ -6,11 +6,11 @@ import { X, Film, Hash, Search, ImageOff } from "lucide-react";
 import {
   api,
   Room,
-  searchMovies,
   TMDBMovie,
   TMDBGenres,
   tmdbPoster,
 } from "../lib/api";
+
 import { Button } from "./ui/button";
 import {
   Dialog,
@@ -58,10 +58,16 @@ export function CreateRoomModal({
 
     searchTimeout.current = setTimeout(async () => {
       setSearching(true);
-      const results = await searchMovies(query);
-      setMovieResults(results);
-      setSearching(false);
-      setShowResults(true);
+      try {
+        const { movies } = await api.searchMovies(query);
+        setMovieResults(movies);
+        setShowResults(true);
+      } catch {
+        setMovieResults([]);
+        setShowResults(false);
+      } finally {
+        setSearching(false);
+      }
     }, 400);
   }, []);
 

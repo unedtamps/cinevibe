@@ -12,6 +12,7 @@ import (
 	"github.com/nedo/cine-vibe-backend/internal/oauth"
 	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
 	"github.com/nedo/cine-vibe-backend/internal/store/redis"
+	"github.com/nedo/cine-vibe-backend/internal/tmdb"
 	"github.com/nedo/cine-vibe-backend/internal/webrtc"
 )
 
@@ -39,6 +40,7 @@ func SetupRouter(cfg *config.Config, pg *postgres.Store, rd *redis.Store) *gin.E
 	)
 	authHandler := handlers.NewAuthHandler(cfg, pg, rd, googleProvider)
 	roomHandler := handlers.NewRoomHandler(cfg, pg, rd, lk)
+	movieHandler := handlers.NewMovieHandler(tmdb.NewClient(cfg.TMDB.APIKey, cfg.TMDB.BaseURL))
 	wsHandler := websocket.NewWSHandler(pg, rd)
 
 	api := r.Group("/api")
@@ -64,6 +66,12 @@ func SetupRouter(cfg *config.Config, pg *postgres.Store, rd *redis.Store) *gin.E
 		users.Use(authMW.Required())
 		{
 			users.GET("/me", authHandler.Me)
+		}
+
+		movies := api.Group("/movies")
+		movies.Use(authMW.Required())
+		{
+			movies.GET("/search", rateLimiter.Limit(30, time.Minute), movieHandler.Search)
 		}
 
 		rooms := api.Group("/rooms")
