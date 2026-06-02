@@ -2,7 +2,7 @@
 
 Voice-based social club for cinephiles — real-time audio discussions about films.
 
-[![build](https://img.shields.io/github/actions/workflow/status/unedtamps/cinevibe/build.yaml?branch=master&label=build)](../../actions/workflows/build.yaml)
+[![build](https://github.com/unedtamps/cinevibe/actions/workflows/build.yaml/badge.svg)](https://github.com/unedtamps/cinevibe/actions/workflows/build.yaml)
 [![Go](https://img.shields.io/badge/Go-1.24-00ADD8?logo=go)](backend/go.mod)
 [![Node](https://img.shields.io/badge/Node-20-339933?logo=node.js)](frontend/package.json)
 [![Docker Hub backend](https://img.shields.io/docker/pulls/unedotamps/cinevibe-backend?logo=docker&label=backend)](https://hub.docker.com/r/unedotamps/cinevibe-backend)
