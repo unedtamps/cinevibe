@@ -6,8 +6,6 @@ services:
       POSTGRES_DB: cinevibe
       POSTGRES_USER: cinevibe
       POSTGRES_PASSWORD: cinevibe
-    ports:
-      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -19,8 +17,6 @@ services:
   redis:
     container_name: cinevibe-redis
     image: redis:8.6-alpine
-    ports:
-      - "6381:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
