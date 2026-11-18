@@ -22,7 +22,7 @@ Voice-based social club for cinephiles — real-time audio discussions about fil
 │       └── webrtc/      # LiveKit token issuance
 ├── frontend/            # Next.js 16 frontend
 │   └── app/             # routes, components, lib
-├── docs/                # database schema (mermaid)
+├── docs/                # storage layout (mermaid)
 ├── docker-compose.yml   # postgres, redis, livekit, backend, frontend
 ├── Makefile             # dev / dev-frontend / dev-backend
 └── .env.example         # all config in one place

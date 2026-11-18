@@ -1,58 +1,40 @@
-%% Database schema. Source of truth: backend/internal/store/postgres/migrations/
+%% Proposed storage layout for the all-in-on-Redis migration, the agreed target state.
+%% The running system still uses Postgres until the migration lands, see backend/internal/store/postgres/.
 %% Render with: mmdc -i docs/schema.mmd -o schema.svg
-%% Every foreign key uses ON DELETE CASCADE.
-%% Partial indexes: idx_rooms_live covers only is_live = true, idx_rp_room only left_at IS NULL.
-%% idx_rooms_genres is a GIN index on the genres array.
-%% room_participants has no unique constraint on (room_id, user_id), so rejoining inserts a new row.
-%% schema_migrations belongs to golang-migrate, not the domain.
+%% Redis becomes the system of record and runs with AOF persistence (appendonly yes).
+%% Title search filters live rooms in Go. No server-side index backs it.
+%% Participant count is SCARD on room:{id}:participants.
+%% There is no join history. Participants are current-only.
+%% ratelimit:{ip}:{path} keys are infra counters with a TTL, not domain data.
 
-erDiagram
-    users ||--o{ rooms : creates
-    users ||--o{ room_participants : joins
-    rooms ||--o{ room_participants : holds
-    rooms ||--o{ room_movies : features
+flowchart TD
+    subgraph identity
+        U["user:{id}<br/>string, user JSON"]
+        UE["user:email:{email}<br/>SETNX, holds a user id"]
+        UP["user:provider:{provider}:{pid}<br/>SETNX, holds a user id"]
+    end
 
-    users {
-        uuid id PK "default uuid_generate_v4()"
-        text email UK "NOT NULL, unique"
-        text display_name "NOT NULL"
-        text avatar_url "NOT NULL, default ''"
-        text provider "NOT NULL"
-        text provider_id "NOT NULL"
-        timestamptz created_at "NOT NULL, default now()"
-    }
+    subgraph rooms
+        R["room:{id}<br/>string, room JSON with movies<br/>and a denormalized creator_name"]
+        RL["rooms:live<br/>zset, member is a room id<br/>score is created_at"]
+        UR["user:{id}:rooms<br/>set of room ids"]
+    end
 
-    rooms {
-        uuid id PK "default uuid_generate_v4()"
-        uuid creator_id FK "NOT NULL, references users"
-        text title "NOT NULL"
-        text_array tags "NOT NULL, default '{}'"
-        text room_mode "NOT NULL, default 'open', check open or controlled"
-        boolean is_locked "NOT NULL, default false"
-        boolean is_live "NOT NULL, default false"
-        timestamptz started_at "NULL until the room goes live"
-        timestamptz ended_at "NULL until the room closes"
-        timestamptz created_at "NOT NULL, default now()"
-        text image_url "NOT NULL, default ''"
-        text_array genres "NOT NULL, default '{}'"
-    }
+    subgraph presence
+        RP["room:{id}:participants<br/>set, member is user_id:role<br/>TTL 24h"]
+        RS["room:{id}:speakers<br/>set of user ids<br/>TTL 24h"]
+        RH["room:{id}:hand_raises<br/>zset, score is the raise time<br/>TTL 24h"]
+        PR["user:{id}:presence<br/>string, current room id<br/>TTL 24h"]
+    end
 
-    room_participants {
-        uuid id PK "default uuid_generate_v4()"
-        uuid room_id FK "NOT NULL, references rooms"
-        uuid user_id FK "NOT NULL, references users"
-        text role "NOT NULL, default 'listener', check master, speaker, or listener"
-        timestamptz joined_at "NOT NULL, default now()"
-        timestamptz left_at "NULL while still in the room"
-    }
+    subgraph sessions
+        S["session:{token}<br/>string, user JSON<br/>TTL 24h"]
+    end
 
-    room_movies {
-        uuid id PK "default uuid_generate_v4()"
-        uuid room_id FK "NOT NULL, references rooms"
-        integer tmdb_id "NOT NULL, TMDB movie id"
-        text title "NOT NULL"
-        text poster_path "NOT NULL, default ''"
-        text release_date "NOT NULL, default ''"
-        integer_array genre_ids "NOT NULL, default '{}'"
-        timestamptz created_at "NOT NULL, default now()"
-    }
+    UE -->|"resolves an email to"| U
+    UP -->|"resolves a provider login to"| U
+    RL -->|"indexes a live room into"| R
+    UR -->|"resolves a created room into"| R
+    R -->|"copies creator id and name from"| U
+    RP -->|"joins display names from"| U
+    S -->|"carries the user from"| U
