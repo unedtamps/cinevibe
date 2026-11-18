@@ -1,137 +1,194 @@
 "use client";
 
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { Mic, Users, Film } from "lucide-react";
+
+const rooms = [
+  {
+    film: "The Salt Hours",
+    note: "on endings and last shots",
+    host: "Mara Voss",
+    speakers: 3,
+    listeners: 11,
+  },
+  {
+    film: "A Season in 16mm",
+    note: "grain, memory, and the print",
+    host: "Ilya Renner",
+    speakers: 2,
+    listeners: 7,
+  },
+  {
+    film: "Midnight Reel",
+    note: "the best scene you saw this week",
+    host: "Noor Haddad",
+    speakers: 4,
+    listeners: 16,
+  },
+];
+
+const steps = [
+  {
+    number: "01",
+    title: "Join a room",
+    body: "Pick a film that is live tonight and listen in. No mic needed.",
+  },
+  {
+    number: "02",
+    title: "Raise a hand",
+    body: "The master sees who wants to speak and brings you in.",
+  },
+  {
+    number: "03",
+    title: "Talk until the reel ends",
+    body: "The room closes when the conversation does, not on a timer.",
+  },
+];
 
 export function LandingScreen() {
+  const reduceMotion = useReducedMotion();
+  const entrance = reduceMotion
+    ? {}
+    : { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 } };
+
   return (
-    <div className="relative w-full h-full bg-background overflow-hidden">
-      <div
-        className="absolute inset-0 opacity-[0.03] pointer-events-none"
-        style={{
-          backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`,
-        }}
-      />
+    <div className="min-h-screen bg-[#0B0B0C] text-[#F2EFE6]">
+      <header className="mx-auto flex h-20 w-full max-w-[1280px] items-center justify-between px-6 lg:px-10">
+        <Link href="/" className="text-lg font-medium tracking-normal">
+          Cinevibe
+        </Link>
+        <nav className="flex items-center gap-6 text-sm text-[#A8A294]">
+          <a href="#how" className="transition-colors hover:text-[#F2EFE6]">
+            How it works
+          </a>
+          <Link href="/login" className="transition-colors hover:text-[#F2EFE6]">
+            Sign in
+          </Link>
+        </nav>
+      </header>
 
-      <motion.div
-        className="absolute top-20 left-1/2 -translate-x-1/2 w-96 h-96 md:w-[600px] md:h-[600px] bg-accent/5 rounded-full blur-[120px]"
-        animate={{
-          scale: [1, 1.15, 1],
-          opacity: [0.08, 0.12, 0.08],
-        }}
-        transition={{
-          duration: 5,
-          repeat: Infinity,
-          ease: "easeInOut",
-        }}
-      />
+      <main className="mx-auto w-full max-w-[1280px] px-6 pb-20 pt-10 lg:px-10 lg:pb-28 lg:pt-16">
+        <div className="grid items-center gap-12 lg:grid-cols-[1fr_1.1fr] lg:gap-16">
+          <motion.div {...entrance} transition={{ duration: 0.5, ease: "easeOut" }}>
+            <h1 className="max-w-xl font-[family-name:var(--font-inter)] text-4xl font-medium leading-[1.06] sm:text-5xl lg:text-[56px]">
+              Live voice rooms for film clubs
+            </h1>
+            <p className="mt-6 max-w-md text-lg leading-relaxed text-[#A8A294]">
+              Join a room tonight. Listen first, raise a hand, and speak when the
+              master gives you the mic.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <Link
+                href="/login"
+                className="inline-flex items-center rounded-[10px] bg-[#F0A43A] px-6 py-3 text-[15px] font-medium text-[#0B0B0C] transition-colors hover:bg-[#F6B65C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F0A43A]"
+              >
+                Join a room
+              </Link>
+              <a
+                href="#how"
+                className="text-sm text-[#A8A294] transition-colors hover:text-[#F2EFE6]"
+              >
+                How a room runs
+              </a>
+            </div>
+          </motion.div>
 
-      <div className="relative z-10 flex flex-col items-center justify-center h-full px-8 md:px-12 lg:px-16">
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
-          className="text-center mb-10 md:mb-14"
-        >
-          <h1
-            className="text-5xl md:text-7xl lg:text-8xl tracking-[0.3em] mb-4 md:mb-6 text-foreground font-[family-name:var(--font-playfair)]"
-            style={{ fontWeight: 300 }}
+          <motion.div {...entrance} transition={{ duration: 0.6, delay: 0.08, ease: "easeOut" }}
+            className="rounded-2xl border border-[rgba(242,239,230,0.08)] bg-[#131315] p-5 sm:p-6"
           >
-            CINEVIBE
-          </h1>
-          <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: "100%" }}
-            transition={{ duration: 1, delay: 0.5 }}
-            className="h-[1px] bg-gradient-to-r from-transparent via-accent to-transparent mb-6 md:mb-8"
-          />
-          <p
-            className="text-muted-foreground text-sm md:text-base lg:text-lg tracking-[0.25em] font-light"
-            style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
-          >
-            The Voice of Cinema
-          </p>
-        </motion.div>
+            <div className="flex items-baseline justify-between gap-4">
+              <h2 className="font-[family-name:var(--font-inter)] text-lg font-medium">On air tonight</h2>
+              <span className="tabular-nums text-[13px] text-[#6F6A5F]">
+                {rooms.length} rooms
+              </span>
+            </div>
 
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.8, delay: 1 }}
-          className="text-xl md:text-3xl lg:text-4xl text-foreground mb-8 md:mb-12 tracking-wide font-light italic font-[family-name:var(--font-playfair)]"
-        >
-          Talk Film.{" "}
-          <span className="text-accent not-italic font-medium">Live.</span>
-        </motion.p>
+            <ul className="mt-4">
+              {rooms.map((room, index) => (
+                <li
+                  key={room.film}
+                  className={
+                    index === 0
+                      ? "-mx-3 mt-0 rounded-lg bg-[#19191C] px-3"
+                      : "border-t border-[rgba(242,239,230,0.08)]"
+                  }
+                >
+                  <div className="flex items-center justify-between gap-4 py-4">
+                    <div className="min-w-0">
+                      <p className="truncate text-lg font-medium">{room.film}</p>
+                      <p className="mt-0.5 truncate text-sm text-[#A8A294]">
+                        {room.note}
+                      </p>
+                      <p className="mt-2 text-[13px] tabular-nums text-[#6F6A5F]">
+                        {room.host} · {room.speakers} speakers · {room.listeners} listening
+                      </p>
+                    </div>
+                    <Link
+                      href="/login"
+                      className="flex shrink-0 items-center gap-2 text-sm text-[#F0A43A] transition-colors hover:text-[#F6B65C]"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="inline-block size-2 rounded-full bg-[#F0A43A] ring-4 ring-[rgba(240,164,58,0.14)]"
+                      />
+                      Join
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </motion.div>
+        </div>
+      </main>
 
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.8, delay: 1.2 }}
-          className="text-muted-foreground text-sm md:text-base mb-12 md:mb-16"
-        >
-          <span className="text-accent font-medium">1,250+</span>{" "}
-          cinephiles discussing cinema right now
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 1.4 }}
-          className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-6 max-w-2xl w-full mb-12 md:mb-16"
-        >
-          {[
-            {
-              icon: Mic,
-              title: "Voice Rooms",
-              desc: "Join live audio discussions about your favorite films",
-            },
-            {
-              icon: Film,
-              title: "Film Topics",
-              desc: "Dive into genres, directors, and cinematic techniques",
-            },
-            {
-              icon: Users,
-              title: "Community",
-              desc: "Connect with passionate cinephiles from around the world",
-            },
-          ].map((item, i) => (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 1.5 + i * 0.15 }}
-              className="flex flex-col items-center text-center p-4 md:p-5 rounded-xl border border-border bg-card/50"
-            >
-              <div className="flex aspect-square size-10 items-center justify-center rounded-lg bg-accent/10 text-accent mb-3">
-                <item.icon className="size-5" />
+      <section
+        id="how"
+        className="border-t border-[rgba(242,239,230,0.08)]"
+        aria-labelledby="how-title"
+      >
+        <div className="mx-auto w-full max-w-[1280px] px-6 py-16 lg:px-10 lg:py-24">
+          <h2 id="how-title" className="font-[family-name:var(--font-inter)] text-2xl font-medium sm:text-[28px]">
+            How a room runs
+          </h2>
+          <div className="mt-10 grid gap-10 sm:grid-cols-3 sm:gap-8">
+            {steps.map((step) => (
+              <div key={step.number}>
+                <span className="tabular-nums text-[13px] text-[#6F6A5F]">
+                  {step.number}
+                </span>
+                <h3 className="mt-2 font-[family-name:var(--font-inter)] text-base font-medium">{step.title}</h3>
+                <p className="mt-2 max-w-xs text-sm leading-relaxed text-[#A8A294]">
+                  {step.body}
+                </p>
               </div>
-              <h3 className="text-sm md:text-base text-foreground font-medium mb-1 font-[family-name:var(--font-playfair)]">
-                {item.title}
-              </h3>
-              <p className="text-[11px] md:text-xs text-muted-foreground">
-                {item.desc}
-              </p>
-            </motion.div>
-          ))}
-        </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 1.8 }}
-        >
+      <section className="border-t border-[rgba(242,239,230,0.08)]">
+        <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-6 py-14 sm:flex-row sm:items-center sm:justify-between lg:px-10">
+          <div>
+            <h2 className="font-[family-name:var(--font-inter)] text-2xl font-medium">Tonight&apos;s rooms are live</h2>
+            <p className="mt-1 text-sm text-[#A8A294]">
+              Sign in with Google, pick a film, and listen in.
+            </p>
+          </div>
           <Link
             href="/login"
-            className="relative group px-10 md:px-16 lg:px-20 py-3 md:py-5 bg-transparent border border-accent text-accent rounded-sm overflow-hidden transition-all hover:text-accent-foreground hover:bg-accent inline-block cursor-pointer"
+            className="inline-flex w-fit items-center rounded-[10px] bg-[#F0A43A] px-6 py-3 text-[15px] font-medium text-[#0B0B0C] transition-colors hover:bg-[#F6B65C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F0A43A]"
           >
-            <span className="relative z-10 tracking-widest text-sm md:text-base font-medium">
-              Enter the Lobby
-            </span>
+            Join a room
           </Link>
-        </motion.div>
-      </div>
+        </div>
+      </section>
+
+      <footer className="border-t border-[rgba(242,239,230,0.08)]">
+        <div className="mx-auto flex w-full max-w-[1280px] items-center justify-between px-6 py-6 text-[13px] text-[#6F6A5F] lg:px-10">
+          <span>Cinevibe</span>
+          <span>Live voice rooms for film clubs</span>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -17,9 +17,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Cinevibe — Voice-Based Social Club for Cinephiles",
+  title: "Cinevibe — Live voice rooms for film clubs",
   description:
-    "Join live voice discussions about your favorite films. Connect with cinephiles worldwide in real-time conversations about cinema, movies, and filmmaking.",
+    "Join a live voice room for a film your club is talking about. Listen first, raise a hand, and speak when the master gives you the mic.",
   keywords: [
     "cinema",
     "movies",
@@ -35,16 +35,16 @@ export const metadata: Metadata = {
   authors: [{ name: "Cinevibe" }],
   openGraph: {
     type: "website",
-    title: "Cinevibe — Voice-Based Social Club for Cinephiles",
+    title: "Cinevibe — Live voice rooms for film clubs",
     description:
-      "Join live voice discussions about your favorite films. Connect with cinephiles worldwide in real-time conversations about cinema, movies, and filmmaking.",
+      "Join a live voice room for a film your club is talking about. Listen first, raise a hand, and speak when the master gives you the mic.",
     images: ["https://images.unsplash.com/photo-1536440136628-849c177e76a1"],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Cinevibe — Voice-Based Social Club for Cinephiles",
+    title: "Cinevibe — Live voice rooms for film clubs",
     description:
-      "Join live voice discussions about your favorite films. Connect with cinephiles worldwide in real-time conversations about cinema, movies, and filmmaking.",
+      "Join a live voice room for a film your club is talking about. Listen first, raise a hand, and speak when the master gives you the mic.",
     images: ["https://images.unsplash.com/photo-1536440136628-849c177e76a1"],
   },
   robots: {
