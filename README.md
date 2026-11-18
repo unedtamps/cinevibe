@@ -11,7 +11,7 @@ Voice-based social club for cinephiles — real-time audio discussions about fil
 ## Structure
 
 ```
-├── backend/             # Go backend (Gin + WebSocket + LiveKit)
+├── backend/             # Go backend (chi + WebSocket + LiveKit)
 │   ├── cmd/server/      # entrypoint (main.go)
 │   ├── config/          # env-driven config
 │   └── internal/
@@ -101,7 +101,7 @@ Movie search is proxied through the backend. Set `TMDB_API_KEY` in the Infisical
 | Layer | Tech |
 |-------|------|
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Motion, livekit-client, @livekit/components-react |
-| Backend | Go 1.24, Gin, gorilla/websocket, pgx/v5, go-redis/v9, golang-migrate/v4, livekit/protocol |
+| Backend | Go 1.24, chi, gorilla/websocket, pgx/v5, go-redis/v9, golang-migrate/v4, livekit/protocol |
 | Database | PostgreSQL 17 |
 | Cache | Redis 8.6 |
 | WebRTC | LiveKit (Cloud in prod, local Docker in dev) |
