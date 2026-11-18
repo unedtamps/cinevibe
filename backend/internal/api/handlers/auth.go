@@ -5,9 +5,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
-	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/nedo/cine-vibe-backend/config"
 	"github.com/nedo/cine-vibe-backend/internal/api/middleware"
@@ -15,6 +13,7 @@ import (
 	"github.com/nedo/cine-vibe-backend/internal/oauth"
 	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
 	"github.com/nedo/cine-vibe-backend/internal/store/redis"
+	"github.com/nedo/cine-vibe-backend/pkg/httpx"
 )
 
 type AuthHandler struct {
@@ -38,30 +37,30 @@ type oauthState struct {
 	Nonce    string `json:"nonce"`
 }
 
-func (h *AuthHandler) LoginGoogle(c *gin.Context) {
+func (h *AuthHandler) LoginGoogle(w http.ResponseWriter, r *http.Request) {
 	state := h.generateState("google")
 	url := h.google.AuthCodeURL(state)
-	c.Redirect(http.StatusTemporaryRedirect, url)
+	http.Redirect(w, r, url, http.StatusTemporaryRedirect)
 }
 
-func (h *AuthHandler) GoogleCallback(c *gin.Context) {
-	code := c.Query("code")
+func (h *AuthHandler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
+	code := r.URL.Query().Get("code")
 	if code == "" {
-		c.Redirect(http.StatusTemporaryRedirect, h.cfg.FrontendURL+"/login?error=no_code")
+		http.Redirect(w, r, h.cfg.FrontendURL+"/login?error=no_code", http.StatusTemporaryRedirect)
 		return
 	}
 
-	userInfo, err := h.google.Exchange(c.Request.Context(), code)
+	userInfo, err := h.google.Exchange(r.Context(), code)
 	if err != nil {
-		c.Redirect(http.StatusTemporaryRedirect, h.cfg.FrontendURL+"/login?error=exchange_failed")
+		http.Redirect(w, r, h.cfg.FrontendURL+"/login?error=exchange_failed", http.StatusTemporaryRedirect)
 		return
 	}
 
-	h.handleOAuthUser(c, userInfo)
+	h.handleOAuthUser(w, r, userInfo)
 }
 
-func (h *AuthHandler) handleOAuthUser(c *gin.Context, userInfo *oauth.UserInfo) {
-	ctx := c.Request.Context()
+func (h *AuthHandler) handleOAuthUser(w http.ResponseWriter, r *http.Request, userInfo *oauth.UserInfo) {
+	ctx := r.Context()
 
 	user, err := h.pg.Users.FindByProvider(ctx, userInfo.Provider, userInfo.ID)
 	if err != nil {
@@ -73,10 +72,7 @@ func (h *AuthHandler) handleOAuthUser(c *gin.Context, userInfo *oauth.UserInfo) 
 			ProviderID:  userInfo.ID,
 		}
 		if createErr := h.pg.Users.Create(ctx, user); createErr != nil {
-			c.Redirect(
-				http.StatusTemporaryRedirect,
-				h.cfg.FrontendURL+"/login?error=user_create_failed",
-			)
+			http.Redirect(w, r, h.cfg.FrontendURL+"/login?error=user_create_failed", http.StatusTemporaryRedirect)
 			return
 		}
 	} else if user.DisplayName != userInfo.Name || user.AvatarURL != userInfo.Avatar {
@@ -89,34 +85,34 @@ func (h *AuthHandler) handleOAuthUser(c *gin.Context, userInfo *oauth.UserInfo) 
 
 	token := uuid.New().String()
 	if err := h.rd.Sessions.Set(ctx, token, user, h.cfg.JWT.AccessTTL); err != nil {
-		c.Redirect(http.StatusTemporaryRedirect, h.cfg.FrontendURL+"/login?error=session_error")
+		http.Redirect(w, r, h.cfg.FrontendURL+"/login?error=session_error", http.StatusTemporaryRedirect)
 		return
 	}
 
-	c.Redirect(http.StatusTemporaryRedirect, h.cfg.FrontendURL+"/login?token="+token)
+	http.Redirect(w, r, h.cfg.FrontendURL+"/login?token="+token, http.StatusTemporaryRedirect)
 }
 
-func (h *AuthHandler) RefreshToken(c *gin.Context) {
-	token := middleware.GetToken(c)
-	user := middleware.GetUser(c)
+func (h *AuthHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
+	token := middleware.TokenFrom(r)
+	user := middleware.UserFrom(r)
 
-	if err := h.rd.Sessions.Set(c.Request.Context(), token, user, h.cfg.JWT.AccessTTL); err != nil {
-		c.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "session_error"})
+	if err := h.rd.Sessions.Set(r.Context(), token, user, h.cfg.JWT.AccessTTL); err != nil {
+		httpx.WriteJSON(w, http.StatusInternalServerError, models.ErrorResponse{Error: "session_error"})
 		return
 	}
 
-	c.JSON(http.StatusOK, models.AuthResponse{Token: token, User: *user})
+	httpx.WriteJSON(w, http.StatusOK, models.AuthResponse{Token: token, User: *user})
 }
 
-func (h *AuthHandler) Logout(c *gin.Context) {
-	token := middleware.GetToken(c)
-	h.rd.Sessions.Delete(c.Request.Context(), token)
-	c.JSON(http.StatusOK, gin.H{"message": "logged out"})
+func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
+	token := middleware.TokenFrom(r)
+	h.rd.Sessions.Delete(r.Context(), token)
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"message": "logged out"})
 }
 
-func (h *AuthHandler) Me(c *gin.Context) {
-	user := middleware.GetUser(c)
-	c.JSON(http.StatusOK, gin.H{"user": user})
+func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
+	user := middleware.UserFrom(r)
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"user": user})
 }
 
 func (h *AuthHandler) generateState(provider string) string {
@@ -124,12 +120,4 @@ func (h *AuthHandler) generateState(provider string) string {
 	s := oauthState{Provider: provider, Nonce: nonce}
 	data, _ := json.Marshal(s)
 	return base64.URLEncoding.EncodeToString(data)
-}
-
-func (h *AuthHandler) OAuthStateCookie() string {
-	return "oauth_state"
-}
-
-func init() {
-	_ = time.Now
 }

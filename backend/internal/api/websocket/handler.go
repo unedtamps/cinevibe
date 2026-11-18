@@ -3,7 +3,7 @@ package websocket
 import (
 	"net/http"
 
-	"github.com/gin-gonic/gin"
+	"github.com/go-chi/chi/v5"
 	"github.com/gorilla/websocket"
 	"github.com/nedo/cine-vibe-backend/internal/api/middleware"
 	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
@@ -30,20 +30,10 @@ func NewWSHandler(pg *postgres.Store, rd *redis.Store) *WSHandler {
 	return &WSHandler{hub: hub, pg: pg, rd: rd}
 }
 
-func (h *WSHandler) HandleRoom(c *gin.Context) {
-	user := middleware.GetUser(c)
-	if user == nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-		return
-	}
+func (h *WSHandler) HandleRoom(w http.ResponseWriter, r *http.Request) {
+	user := middleware.UserFrom(r)
 
-	roomID := c.Param("id")
-	if roomID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "room_id required"})
-		return
-	}
-
-	conn, err := upgrader.Upgrade(c.Writer, c.Request, nil)
+	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		return
 	}
@@ -52,7 +42,7 @@ func (h *WSHandler) HandleRoom(c *gin.Context) {
 		Hub:    h.hub,
 		Conn:   conn,
 		UserID: user.ID.String(),
-		RoomID: roomID,
+		RoomID: chi.URLParam(r, "id"),
 		Send:   make(chan []byte, 256),
 	}
 
@@ -61,5 +51,3 @@ func (h *WSHandler) HandleRoom(c *gin.Context) {
 	go client.WritePump()
 	go client.ReadPump()
 }
-
-

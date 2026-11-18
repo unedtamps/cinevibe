@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/gin-gonic/gin"
 	"github.com/nedo/cine-vibe-backend/internal/models"
 	"github.com/nedo/cine-vibe-backend/internal/tmdb"
+	"github.com/nedo/cine-vibe-backend/pkg/httpx"
 )
 
 type MovieHandler struct {
@@ -17,16 +17,16 @@ func NewMovieHandler(tmdbClient *tmdb.Client) *MovieHandler {
 	return &MovieHandler{tmdb: tmdbClient}
 }
 
-func (h *MovieHandler) Search(c *gin.Context) {
-	query := strings.TrimSpace(c.Query("q"))
+func (h *MovieHandler) Search(w http.ResponseWriter, r *http.Request) {
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	if query == "" {
-		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "validation", Message: "q is required"})
+		httpx.WriteJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "validation", Message: "q is required"})
 		return
 	}
 
-	results, err := h.tmdb.SearchMovies(c.Request.Context(), query)
+	results, err := h.tmdb.SearchMovies(r.Context(), query)
 	if err != nil {
-		c.JSON(http.StatusBadGateway, models.ErrorResponse{Error: "tmdb_search_failed", Message: err.Error()})
+		httpx.WriteJSON(w, http.StatusBadGateway, models.ErrorResponse{Error: "tmdb_search_failed", Message: err.Error()})
 		return
 	}
 
@@ -47,5 +47,5 @@ func (h *MovieHandler) Search(c *gin.Context) {
 		}
 	}
 
-	c.JSON(http.StatusOK, models.MoviesSearchResponse{Movies: movies})
+	httpx.WriteJSON(w, http.StatusOK, models.MoviesSearchResponse{Movies: movies})
 }

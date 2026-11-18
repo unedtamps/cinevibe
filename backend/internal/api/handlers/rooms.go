@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/gin-gonic/gin"
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/nedo/cine-vibe-backend/config"
 	"github.com/nedo/cine-vibe-backend/internal/api/middleware"
@@ -12,27 +12,32 @@ import (
 	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
 	"github.com/nedo/cine-vibe-backend/internal/store/redis"
 	"github.com/nedo/cine-vibe-backend/internal/webrtc"
+	"github.com/nedo/cine-vibe-backend/pkg/httpx"
 )
 
 type RoomHandler struct {
-	cfg     *config.Config
-	pg      *postgres.Store
-	rd      *redis.Store
-	lk      *webrtc.LiveKitService
+	cfg *config.Config
+	pg  *postgres.Store
+	rd  *redis.Store
+	lk  *webrtc.LiveKitService
 }
 
 func NewRoomHandler(cfg *config.Config, pg *postgres.Store, rd *redis.Store, lk *webrtc.LiveKitService) *RoomHandler {
 	return &RoomHandler{cfg: cfg, pg: pg, rd: rd, lk: lk}
 }
 
-func (h *RoomHandler) Create(c *gin.Context) {
+func (h *RoomHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req models.CreateRoomRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "validation", Message: err.Error()})
+	if err := httpx.ReadJSON(r, &req); err != nil {
+		httpx.WriteJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "validation", Message: err.Error()})
+		return
+	}
+	if err := req.Validate(); err != nil {
+		httpx.WriteJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "validation", Message: err.Error()})
 		return
 	}
 
-	user := middleware.GetUser(c)
+	user := middleware.UserFrom(r)
 
 	var allGenreIDs []int
 	movies := make([]models.Movie, len(req.Movies))
@@ -63,30 +68,31 @@ func (h *RoomHandler) Create(c *gin.Context) {
 		Movies:    movies,
 	}
 
-	if err := h.pg.Rooms.Create(c.Request.Context(), room); err != nil {
-		c.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "create_failed", Message: err.Error()})
+	if err := h.pg.Rooms.Create(r.Context(), room); err != nil {
+		httpx.WriteJSON(w, http.StatusInternalServerError, models.ErrorResponse{Error: "create_failed", Message: err.Error()})
 		return
 	}
 
 	_, err := h.lk.GenerateToken(user.ID, room.ID, user.DisplayName, true)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "livekit_token_failed"})
+		httpx.WriteJSON(w, http.StatusInternalServerError, models.ErrorResponse{Error: "livekit_token_failed"})
 		return
 	}
 
-	c.JSON(http.StatusCreated, models.RoomResponse{
+	httpx.WriteJSON(w, http.StatusCreated, models.RoomResponse{
 		Room: *room,
 	})
 }
 
-func (h *RoomHandler) List(c *gin.Context) {
-	search := c.Query("search")
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
-	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+func (h *RoomHandler) List(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	search := q.Get("search")
+	limit, _ := strconv.Atoi(withDefault(q.Get("limit"), "20"))
+	offset, _ := strconv.Atoi(withDefault(q.Get("offset"), "0"))
 
-	rooms, total, err := h.pg.Rooms.ListLive(c.Request.Context(), search, limit, offset)
+	rooms, total, err := h.pg.Rooms.ListLive(r.Context(), search, limit, offset)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "list_failed"})
+		httpx.WriteJSON(w, http.StatusInternalServerError, models.ErrorResponse{Error: "list_failed"})
 		return
 	}
 
@@ -94,41 +100,41 @@ func (h *RoomHandler) List(c *gin.Context) {
 		rooms = []models.Room{}
 	}
 
-	c.JSON(http.StatusOK, models.RoomsResponse{Rooms: rooms, Total: total})
+	httpx.WriteJSON(w, http.StatusOK, models.RoomsResponse{Rooms: rooms, Total: total})
 }
 
-func (h *RoomHandler) Get(c *gin.Context) {
-	id, err := uuid.Parse(c.Param("id"))
+func (h *RoomHandler) Get(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "invalid_id"})
+		httpx.WriteJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "invalid_id"})
 		return
 	}
 
-	room, err := h.pg.Rooms.FindByID(c.Request.Context(), id)
+	room, err := h.pg.Rooms.FindByID(r.Context(), id)
 	if err != nil {
-		c.JSON(http.StatusNotFound, models.ErrorResponse{Error: "not_found"})
+		httpx.WriteJSON(w, http.StatusNotFound, models.ErrorResponse{Error: "not_found"})
 		return
 	}
 
-	c.JSON(http.StatusOK, models.RoomResponse{Room: *room})
+	httpx.WriteJSON(w, http.StatusOK, models.RoomResponse{Room: *room})
 }
 
-func (h *RoomHandler) Join(c *gin.Context) {
-	id, err := uuid.Parse(c.Param("id"))
+func (h *RoomHandler) Join(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "invalid_id"})
+		httpx.WriteJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "invalid_id"})
 		return
 	}
 
-	user := middleware.GetUser(c)
-	room, err := h.pg.Rooms.FindByID(c.Request.Context(), id)
+	user := middleware.UserFrom(r)
+	room, err := h.pg.Rooms.FindByID(r.Context(), id)
 	if err != nil {
-		c.JSON(http.StatusNotFound, models.ErrorResponse{Error: "room_not_found"})
+		httpx.WriteJSON(w, http.StatusNotFound, models.ErrorResponse{Error: "room_not_found"})
 		return
 	}
 
 	if room.IsLocked {
-		c.JSON(http.StatusForbidden, models.ErrorResponse{Error: "room_locked"})
+		httpx.WriteJSON(w, http.StatusForbidden, models.ErrorResponse{Error: "room_locked"})
 		return
 	}
 
@@ -138,126 +144,137 @@ func (h *RoomHandler) Join(c *gin.Context) {
 		role = "master"
 	}
 
-	if err := h.pg.Rooms.AddParticipant(c.Request.Context(), id, user.ID, role); err != nil {
-		c.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "join_failed"})
+	if err := h.pg.Rooms.AddParticipant(r.Context(), id, user.ID, role); err != nil {
+		httpx.WriteJSON(w, http.StatusInternalServerError, models.ErrorResponse{Error: "join_failed"})
 		return
 	}
 
 	if !room.IsLive && isMaster {
-		h.pg.Rooms.SetLive(c.Request.Context(), id, true)
+		h.pg.Rooms.SetLive(r.Context(), id, true)
 	}
 
-	h.rd.Presence.AddParticipant(c.Request.Context(), id, user.ID, role)
-	h.rd.Presence.SetUserRoom(c.Request.Context(), user.ID, id)
+	h.rd.Presence.AddParticipant(r.Context(), id, user.ID, role)
+	h.rd.Presence.SetUserRoom(r.Context(), user.ID, id)
 
 	lkToken, err := h.lk.GenerateToken(user.ID, id, user.DisplayName, isMaster)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "livekit_token_failed"})
+		httpx.WriteJSON(w, http.StatusInternalServerError, models.ErrorResponse{Error: "livekit_token_failed"})
 		return
 	}
 
-	c.JSON(http.StatusOK, models.JoinRoomResponse{
-		Token:        middleware.GetToken(c),
+	httpx.WriteJSON(w, http.StatusOK, models.JoinRoomResponse{
+		Token:        middleware.TokenFrom(r),
 		LiveKitToken: lkToken,
 	})
 }
 
-func (h *RoomHandler) Leave(c *gin.Context) {
-	id, err := uuid.Parse(c.Param("id"))
+func (h *RoomHandler) Leave(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "invalid_id"})
+		httpx.WriteJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "invalid_id"})
 		return
 	}
 
-	user := middleware.GetUser(c)
-	h.pg.Rooms.RemoveParticipant(c.Request.Context(), id, user.ID)
-	h.rd.Presence.RemoveParticipant(c.Request.Context(), id, user.ID)
-	h.rd.Presence.ClearUserPresence(c.Request.Context(), user.ID)
+	user := middleware.UserFrom(r)
+	h.pg.Rooms.RemoveParticipant(r.Context(), id, user.ID)
+	h.rd.Presence.RemoveParticipant(r.Context(), id, user.ID)
+	h.rd.Presence.ClearUserPresence(r.Context(), user.ID)
 
-	c.JSON(http.StatusOK, gin.H{"message": "left"})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"message": "left"})
 }
 
-func (h *RoomHandler) SetMode(c *gin.Context) {
-	id, err := uuid.Parse(c.Param("id"))
+func (h *RoomHandler) SetMode(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "invalid_id"})
+		httpx.WriteJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "invalid_id"})
 		return
 	}
 
-	user := middleware.GetUser(c)
-	room, err := h.pg.Rooms.FindByID(c.Request.Context(), id)
+	user := middleware.UserFrom(r)
+	room, err := h.pg.Rooms.FindByID(r.Context(), id)
 	if err != nil || room.CreatorID != user.ID {
-		c.JSON(http.StatusForbidden, models.ErrorResponse{Error: "not_master"})
+		httpx.WriteJSON(w, http.StatusForbidden, models.ErrorResponse{Error: "not_master"})
 		return
 	}
 
 	var req struct {
-		Mode string `json:"mode" binding:"oneof=open controlled"`
+		Mode string `json:"mode"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "validation", Message: err.Error()})
+	if err := httpx.ReadJSON(r, &req); err != nil {
+		httpx.WriteJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "validation", Message: err.Error()})
+		return
+	}
+	if req.Mode != "open" && req.Mode != "controlled" {
+		httpx.WriteJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "validation", Message: "mode must be open or controlled"})
 		return
 	}
 
-	h.pg.Rooms.SetMode(c.Request.Context(), id, req.Mode)
-	c.JSON(http.StatusOK, gin.H{"mode": req.Mode})
+	h.pg.Rooms.SetMode(r.Context(), id, req.Mode)
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"mode": req.Mode})
 }
 
-func (h *RoomHandler) SetLock(c *gin.Context) {
-	id, err := uuid.Parse(c.Param("id"))
+func (h *RoomHandler) SetLock(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "invalid_id"})
+		httpx.WriteJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "invalid_id"})
 		return
 	}
 
-	user := middleware.GetUser(c)
-	room, err := h.pg.Rooms.FindByID(c.Request.Context(), id)
+	user := middleware.UserFrom(r)
+	room, err := h.pg.Rooms.FindByID(r.Context(), id)
 	if err != nil || room.CreatorID != user.ID {
-		c.JSON(http.StatusForbidden, models.ErrorResponse{Error: "not_master"})
+		httpx.WriteJSON(w, http.StatusForbidden, models.ErrorResponse{Error: "not_master"})
 		return
 	}
 
 	var req struct {
 		Locked bool `json:"locked"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "validation", Message: err.Error()})
+	if err := httpx.ReadJSON(r, &req); err != nil {
+		httpx.WriteJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "validation", Message: err.Error()})
 		return
 	}
 
-	h.pg.Rooms.SetLocked(c.Request.Context(), id, req.Locked)
-	c.JSON(http.StatusOK, gin.H{"locked": req.Locked})
+	h.pg.Rooms.SetLocked(r.Context(), id, req.Locked)
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"locked": req.Locked})
 }
 
-func (h *RoomHandler) Close(c *gin.Context) {
-	id, err := uuid.Parse(c.Param("id"))
+func (h *RoomHandler) Close(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		c.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "invalid_id"})
+		httpx.WriteJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "invalid_id"})
 		return
 	}
 
-	user := middleware.GetUser(c)
-	room, err := h.pg.Rooms.FindByID(c.Request.Context(), id)
+	user := middleware.UserFrom(r)
+	room, err := h.pg.Rooms.FindByID(r.Context(), id)
 	if err != nil || room.CreatorID != user.ID {
-		c.JSON(http.StatusForbidden, models.ErrorResponse{Error: "not_master"})
+		httpx.WriteJSON(w, http.StatusForbidden, models.ErrorResponse{Error: "not_master"})
 		return
 	}
 
-	h.pg.Rooms.SetLive(c.Request.Context(), id, false)
-	h.rd.Presence.DeleteRoom(c.Request.Context(), id)
+	h.pg.Rooms.SetLive(r.Context(), id, false)
+	h.rd.Presence.DeleteRoom(r.Context(), id)
 
-	c.JSON(http.StatusOK, gin.H{"message": "room closed"})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"message": "room closed"})
 }
 
-func (h *RoomHandler) MyRooms(c *gin.Context) {
-	user := middleware.GetUser(c)
-	rooms, err := h.pg.Rooms.ListByUser(c.Request.Context(), user.ID)
+func (h *RoomHandler) MyRooms(w http.ResponseWriter, r *http.Request) {
+	user := middleware.UserFrom(r)
+	rooms, err := h.pg.Rooms.ListByUser(r.Context(), user.ID)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "list_failed"})
+		httpx.WriteJSON(w, http.StatusInternalServerError, models.ErrorResponse{Error: "list_failed"})
 		return
 	}
 	if rooms == nil {
 		rooms = []models.Room{}
 	}
-	c.JSON(http.StatusOK, models.RoomsResponse{Rooms: rooms, Total: len(rooms)})
+	httpx.WriteJSON(w, http.StatusOK, models.RoomsResponse{Rooms: rooms, Total: len(rooms)})
+}
+
+func withDefault(value, fallback string) string {
+	if value == "" {
+		return fallback
+	}
+	return value
 }

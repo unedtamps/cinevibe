@@ -1,7 +1,9 @@
 package models
 
 import (
+	"errors"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 )
@@ -48,14 +50,14 @@ type Movie struct {
 }
 
 type Participant struct {
-	UserID      uuid.UUID  `json:"user_id"`
-	DisplayName string     `json:"display_name"`
-	AvatarURL   string     `json:"avatar_url"`
-	Role        string     `json:"role"`
-	IsMuted     bool       `json:"is_muted"`
-	IsSpeaking  bool       `json:"is_speaking"`
-	HandRaised  bool       `json:"hand_raised"`
-	JoinedAt    time.Time  `json:"joined_at"`
+	UserID      uuid.UUID `json:"user_id"`
+	DisplayName string    `json:"display_name"`
+	AvatarURL   string    `json:"avatar_url"`
+	Role        string    `json:"role"`
+	IsMuted     bool      `json:"is_muted"`
+	IsSpeaking  bool      `json:"is_speaking"`
+	HandRaised  bool      `json:"hand_raised"`
+	JoinedAt    time.Time `json:"joined_at"`
 }
 
 type RoomState struct {
@@ -64,18 +66,55 @@ type RoomState struct {
 }
 
 type CreateMovieRequest struct {
-	TMDBID      int    `json:"tmdb_id" binding:"required"`
-	Title       string `json:"title" binding:"required"`
+	TMDBID      int    `json:"tmdb_id"`
+	Title       string `json:"title"`
 	PosterPath  string `json:"poster_path"`
 	ReleaseDate string `json:"release_date"`
 	GenreIDs    []int  `json:"genre_ids"`
 }
 
 type CreateRoomRequest struct {
-	Title    string               `json:"title" binding:"required,min=1,max=60"`
-	Tags     []string             `json:"tags" binding:"max=50"`
-	RoomMode string               `json:"room_mode" binding:"oneof=open controlled"`
-	Movies   []CreateMovieRequest `json:"movies" binding:"required,min=1,max=50"`
+	Title    string               `json:"title"`
+	Tags     []string             `json:"tags"`
+	RoomMode string               `json:"room_mode"`
+	Movies   []CreateMovieRequest `json:"movies"`
+}
+
+func (m CreateMovieRequest) validate() error {
+	if m.TMDBID == 0 {
+		return errors.New("tmdb_id is required")
+	}
+	if m.Title == "" {
+		return errors.New("title is required")
+	}
+	return nil
+}
+
+func (r CreateRoomRequest) Validate() error {
+	if r.Title == "" {
+		return errors.New("title is required")
+	}
+	if utf8.RuneCountInString(r.Title) > 60 {
+		return errors.New("title must be at most 60 characters")
+	}
+	if len(r.Tags) > 50 {
+		return errors.New("tags must be at most 50 items")
+	}
+	if r.RoomMode != "open" && r.RoomMode != "controlled" {
+		return errors.New("room_mode must be open or controlled")
+	}
+	if len(r.Movies) == 0 {
+		return errors.New("at least one movie is required")
+	}
+	if len(r.Movies) > 50 {
+		return errors.New("movies must be at most 50 items")
+	}
+	for _, m := range r.Movies {
+		if err := m.validate(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 type RoomResponse struct {
@@ -88,8 +127,8 @@ type RoomsResponse struct {
 }
 
 type AuthResponse struct {
-	Token     string `json:"token"`
-	User      User   `json:"user"`
+	Token        string `json:"token"`
+	User         User   `json:"user"`
 	LiveKitToken string `json:"livekit_token,omitempty"`
 }
 
@@ -120,9 +159,9 @@ type MoviesSearchResponse struct {
 // WebSocket message types
 
 type WSMessage struct {
-	Type   string      `json:"type"`
-	RoomID string      `json:"room_id,omitempty"`
-	Token  string      `json:"token,omitempty"`
+	Type    string      `json:"type"`
+	RoomID  string      `json:"room_id,omitempty"`
+	Token   string      `json:"token,omitempty"`
 	Payload interface{} `json:"payload,omitempty"`
 }
 

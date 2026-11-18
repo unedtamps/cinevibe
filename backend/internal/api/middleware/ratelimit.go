@@ -1,46 +1,52 @@
 package middleware
 
 import (
+	"net"
 	"net/http"
-	"sync"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/nedo/cine-vibe-backend/internal/models"
+	"github.com/nedo/cine-vibe-backend/pkg/httpx"
 	"github.com/redis/go-redis/v9"
 )
 
 type RateLimiter struct {
 	client *redis.Client
-	mu     sync.Mutex
 }
 
 func NewRateLimiter(client *redis.Client) *RateLimiter {
 	return &RateLimiter{client: client}
 }
 
-func (r *RateLimiter) Limit(requests int, window time.Duration) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		key := "ratelimit:" + c.ClientIP() + ":" + c.FullPath()
+func (rl *RateLimiter) Limit(requests int, window time.Duration) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			host, _, err := net.SplitHostPort(r.RemoteAddr)
+			if err != nil {
+				host = r.RemoteAddr
+			}
 
-		count, err := r.client.Incr(c.Request.Context(), key).Result()
-		if err != nil {
-			c.Next()
-			return
-		}
+			key := "ratelimit:" + host + ":" + r.URL.Path
 
-		if count == 1 {
-			r.client.Expire(c.Request.Context(), key, window)
-		}
+			count, err := rl.client.Incr(r.Context(), key).Result()
+			if err != nil {
+				next.ServeHTTP(w, r)
+				return
+			}
 
-		if count > int64(requests) {
-			c.AbortWithStatusJSON(http.StatusTooManyRequests, models.ErrorResponse{
-				Error:   "rate_limited",
-				Message: "Too many requests, please try again later",
-			})
-			return
-		}
+			if count == 1 {
+				rl.client.Expire(r.Context(), key, window)
+			}
 
-		c.Next()
+			if count > int64(requests) {
+				httpx.WriteJSON(w, http.StatusTooManyRequests, models.ErrorResponse{
+					Error:   "rate_limited",
+					Message: "Too many requests, please try again later",
+				})
+				return
+			}
+
+			next.ServeHTTP(w, r)
+		})
 	}
 }

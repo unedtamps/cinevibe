@@ -1,10 +1,12 @@
 package api
 
 import (
+	"net/http"
+	"strings"
 	"time"
 
-	"github.com/gin-contrib/cors"
-	"github.com/gin-gonic/gin"
+	"github.com/go-chi/chi/v5"
+	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/nedo/cine-vibe-backend/config"
 	"github.com/nedo/cine-vibe-backend/internal/api/handlers"
 	"github.com/nedo/cine-vibe-backend/internal/api/middleware"
@@ -14,12 +16,15 @@ import (
 	"github.com/nedo/cine-vibe-backend/internal/store/redis"
 	"github.com/nedo/cine-vibe-backend/internal/tmdb"
 	"github.com/nedo/cine-vibe-backend/internal/webrtc"
+	"github.com/nedo/cine-vibe-backend/pkg/httpx"
 )
 
-func SetupRouter(cfg *config.Config, pg *postgres.Store, rd *redis.Store) *gin.Engine {
-	r := gin.Default()
+func SetupRouter(cfg *config.Config, pg *postgres.Store, rd *redis.Store) http.Handler {
+	r := chi.NewRouter()
 
-	r.Use(cors.New(cors.Config{
+	r.Use(chimw.Logger)
+	r.Use(chimw.Recoverer)
+	r.Use(middleware.CORS(middleware.CORSConfig{
 		AllowOrigins:     []string{cfg.FrontendURL, "http://localhost:3000"},
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization"},
@@ -27,6 +32,7 @@ func SetupRouter(cfg *config.Config, pg *postgres.Store, rd *redis.Store) *gin.E
 		AllowCredentials: true,
 		MaxAge:           12 * time.Hour,
 	}))
+	r.Use(redirectTrailingSlash)
 
 	authMW := middleware.NewAuthMiddleware(rd.Sessions)
 	rateLimiter := middleware.NewRateLimiter(rd.Client)
@@ -43,53 +49,61 @@ func SetupRouter(cfg *config.Config, pg *postgres.Store, rd *redis.Store) *gin.E
 	movieHandler := handlers.NewMovieHandler(tmdb.NewClient(cfg.TMDB.APIKey, cfg.TMDB.BaseURL))
 	wsHandler := websocket.NewWSHandler(pg, rd)
 
-	api := r.Group("/api")
-	{
-		api.GET("/health", func(c *gin.Context) {
-			c.JSON(200, gin.H{"status": "ok"})
+	notFound := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte("404 page not found"))
+	})
+	r.NotFound(notFound)
+	r.MethodNotAllowed(notFound)
+
+	r.Route("/api", func(api chi.Router) {
+		api.Get("/health", func(w http.ResponseWriter, r *http.Request) {
+			httpx.WriteJSON(w, http.StatusOK, map[string]any{"status": "ok"})
 		})
 
-		auth := api.Group("/auth")
-		{
-			auth.GET("/google", authHandler.LoginGoogle)
-			auth.GET("/google/callback", authHandler.GoogleCallback)
+		api.Get("/auth/google", authHandler.LoginGoogle)
+		api.Get("/auth/google/callback", authHandler.GoogleCallback)
 
-			protected := auth.Group("")
+		api.Group(func(protected chi.Router) {
 			protected.Use(authMW.Required())
-			{
-				protected.POST("/refresh", authHandler.RefreshToken)
-				protected.POST("/logout", authHandler.Logout)
-			}
-		}
 
-		users := api.Group("/users")
-		users.Use(authMW.Required())
-		{
-			users.GET("/me", authHandler.Me)
-		}
+			protected.Post("/auth/refresh", authHandler.RefreshToken)
+			protected.Post("/auth/logout", authHandler.Logout)
+			protected.Get("/users/me", authHandler.Me)
+			protected.With(rateLimiter.Limit(30, time.Minute)).Get("/movies/search", movieHandler.Search)
 
-		movies := api.Group("/movies")
-		movies.Use(authMW.Required())
-		{
-			movies.GET("/search", rateLimiter.Limit(30, time.Minute), movieHandler.Search)
-		}
+			protected.Get("/rooms", roomHandler.List)
+			protected.Get("/rooms/mine", roomHandler.MyRooms)
+			protected.With(rateLimiter.Limit(10, time.Minute)).Post("/rooms", roomHandler.Create)
+			protected.Get("/rooms/{id}", roomHandler.Get)
+			protected.Post("/rooms/{id}/join", roomHandler.Join)
+			protected.Post("/rooms/{id}/leave", roomHandler.Leave)
+			protected.Patch("/rooms/{id}/mode", roomHandler.SetMode)
+			protected.Patch("/rooms/{id}/lock", roomHandler.SetLock)
+			protected.Post("/rooms/{id}/close", roomHandler.Close)
+		})
+	})
 
-		rooms := api.Group("/rooms")
-		rooms.Use(authMW.Required())
-		{
-			rooms.GET("", roomHandler.List)
-			rooms.GET("/mine", roomHandler.MyRooms)
-			rooms.POST("", rateLimiter.Limit(10, time.Minute), roomHandler.Create)
-			rooms.GET("/:id", roomHandler.Get)
-			rooms.POST("/:id/join", roomHandler.Join)
-			rooms.POST("/:id/leave", roomHandler.Leave)
-			rooms.PATCH("/:id/mode", roomHandler.SetMode)
-			rooms.PATCH("/:id/lock", roomHandler.SetLock)
-			rooms.POST("/:id/close", roomHandler.Close)
-		}
-	}
-
-	r.GET("/ws/room/:id", authMW.Required(), wsHandler.HandleRoom)
+	r.With(authMW.Required()).Get("/ws/room/{id}", wsHandler.HandleRoom)
 
 	return r
+}
+
+func redirectTrailingSlash(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if p := r.URL.Path; len(p) > 1 && strings.HasSuffix(p, "/") {
+			code := http.StatusMovedPermanently
+			if r.Method != http.MethodGet && r.Method != http.MethodHead {
+				code = http.StatusTemporaryRedirect
+			}
+			target := strings.TrimSuffix(p, "/")
+			if r.URL.RawQuery != "" {
+				target += "?" + r.URL.RawQuery
+			}
+			http.Redirect(w, r, target, code)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
