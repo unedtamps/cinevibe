@@ -80,7 +80,7 @@ export function LandingScreen() {
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Link
                 href="/login"
-                className="inline-flex items-center rounded-[10px] bg-[#F0A43A] px-6 py-3 text-[15px] font-medium text-[#0B0B0C] transition-colors hover:bg-[#F6B65C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F0A43A]"
+                className="inline-flex items-center rounded-[10px] bg-[#F2EFE6] px-6 py-3 text-[15px] font-medium text-[#0B0B0C] transition-colors hover:bg-[#FFFFFF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F2EFE6]"
               >
                 Join a room
               </Link>
@@ -93,50 +93,56 @@ export function LandingScreen() {
             </div>
           </motion.div>
 
-          <motion.div {...entrance} transition={{ duration: 0.6, delay: 0.08, ease: "easeOut" }}
-            className="rounded-2xl border border-[rgba(242,239,230,0.08)] bg-[#131315] p-5 sm:p-6"
+          <motion.div
+            {...entrance}
+            transition={{ duration: 0.6, delay: 0.08, ease: "easeOut" }}
+            className="rounded-[22px] border border-[rgba(242,239,230,0.10)] bg-[#17171A] p-2 shadow-[0_28px_90px_rgba(0,0,0,0.5)]"
           >
-            <div className="flex items-baseline justify-between gap-4">
-              <h2 className="font-[family-name:var(--font-inter)] text-lg font-medium">On air tonight</h2>
-              <span className="tabular-nums text-[13px] text-[#6F6A5F]">
-                {rooms.length} rooms
-              </span>
-            </div>
+            <div className="rounded-[16px] bg-[#F2EFE6] px-6 pb-2 pt-5 text-[#1B1A17]">
+              <div className="flex items-baseline justify-between gap-4">
+                <h2 className="font-[family-name:var(--font-inter)] text-lg font-medium">
+                  On air tonight
+                </h2>
+                <span className="tabular-nums text-[13px] text-[#7A7468]">
+                  {rooms.length} rooms
+                </span>
+              </div>
 
-            <ul className="mt-4">
-              {rooms.map((room, index) => (
-                <li
-                  key={room.film}
-                  className={
-                    index === 0
-                      ? "-mx-3 mt-0 rounded-lg bg-[#19191C] px-3"
-                      : "border-t border-[rgba(242,239,230,0.08)]"
-                  }
-                >
-                  <div className="flex items-center justify-between gap-4 py-4">
-                    <div className="min-w-0">
-                      <p className="truncate text-lg font-medium">{room.film}</p>
-                      <p className="mt-0.5 truncate text-sm text-[#A8A294]">
-                        {room.note}
-                      </p>
-                      <p className="mt-2 text-[13px] tabular-nums text-[#6F6A5F]">
-                        {room.host} · {room.speakers} speakers · {room.listeners} listening
-                      </p>
+              <ul className="mt-3">
+                {rooms.map((room, index) => (
+                  <li
+                    key={room.film}
+                    className={
+                      index === 0
+                        ? "-mx-3 rounded-lg bg-[#E7E1D3] px-3"
+                        : "border-t border-[rgba(27,26,23,0.12)]"
+                    }
+                  >
+                    <div className="flex items-center justify-between gap-4 py-4">
+                      <div className="min-w-0">
+                        <p className="truncate text-lg font-medium">{room.film}</p>
+                        <p className="mt-0.5 truncate text-sm text-[#6B655A]">
+                          {room.note}
+                        </p>
+                        <p className="mt-2 truncate text-[13px] tabular-nums text-[#7A7468]">
+                          {room.host} · {room.speakers} speakers · {room.listeners} listening
+                        </p>
+                      </div>
+                      <Link
+                        href="/login"
+                        className="flex shrink-0 items-center gap-2 text-sm font-medium text-[#1B1A17] transition-colors hover:text-[#000000]"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="inline-block size-2 rounded-full bg-[#C97A14] ring-4 ring-[rgba(201,122,20,0.16)]"
+                        />
+                        Join
+                      </Link>
                     </div>
-                    <Link
-                      href="/login"
-                      className="flex shrink-0 items-center gap-2 text-sm text-[#F0A43A] transition-colors hover:text-[#F6B65C]"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="inline-block size-2 rounded-full bg-[#F0A43A] ring-4 ring-[rgba(240,164,58,0.14)]"
-                      />
-                      Join
-                    </Link>
-                  </div>
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </motion.div>
         </div>
       </main>
@@ -176,7 +182,7 @@ export function LandingScreen() {
           </div>
           <Link
             href="/login"
-            className="inline-flex w-fit items-center rounded-[10px] bg-[#F0A43A] px-6 py-3 text-[15px] font-medium text-[#0B0B0C] transition-colors hover:bg-[#F6B65C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F0A43A]"
+            className="inline-flex w-fit items-center rounded-[10px] bg-[#F2EFE6] px-6 py-3 text-[15px] font-medium text-[#0B0B0C] transition-colors hover:bg-[#FFFFFF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F2EFE6]"
           >
             Join a room
           </Link>
