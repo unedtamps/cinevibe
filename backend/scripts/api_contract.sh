@@ -6,11 +6,14 @@
 #   backend/scripts/api_contract.sh --diff      replay and diff against api_contract_baseline.txt
 #
 # Prerequisites: docker compose up -d postgres redis, repo root .env present.
+# The script seeds two users and a session for each, then removes them on exit.
 # Normalizations (both runs get them, so the diff only shows real changes):
-#   - Date header dropped
+#   - Date and Content-Length headers dropped (Content-Length reflects the
+#     raw body, which contains generated values the transcript normalizes)
 #   - Header block sorted
 #   - Location query strings dropped (OAuth client_id and random state)
 #   - "message" JSON values dropped (error codes and status codes carry the contract)
+#   - Generated UUIDs, ISO timestamps, and JWTs replaced with placeholders
 
 set -euo pipefail
 
@@ -21,6 +24,8 @@ trap 'rm -f "$OUT"; [ -n "${SRV:-}" ] && kill "$SRV" 2>/dev/null || true' EXIT
 
 PIN_TOKEN="11111111-1111-1111-1111-111111111111"
 PIN_USER='{"id":"11111111-1111-1111-1111-111111111111","email":"pin@test.local","display_name":"Pin User","avatar_url":"https://example.com/a.png","provider":"google","created_at":"2026-01-01T00:00:00Z"}'
+OTHER_TOKEN="22222222-2222-2222-2222-222222222222"
+OTHER_USER='{"id":"22222222-2222-2222-2222-222222222222","email":"pin2@test.local","display_name":"Pin Two","avatar_url":"","provider":"google","created_at":"2026-01-01T00:00:00Z"}'
 
 set -a
 # shellcheck disable=SC1091
@@ -29,12 +34,32 @@ set +a
 PORT="${BACKEND_PORT:-8999}"
 BASE="http://127.0.0.1:$PORT"
 
+db_cleanup() {
+  docker exec cinevibe-postgres psql -U cinevibe -d cinevibe -q -c \
+    "DELETE FROM rooms WHERE creator_id IN ('$PIN_TOKEN', '$OTHER_TOKEN'); DELETE FROM users WHERE id IN ('$PIN_TOKEN', '$OTHER_TOKEN');" >/dev/null 2>&1 || true
+  docker exec cinevibe-redis redis-cli --no-raw DEL \
+    "session:$PIN_TOKEN" "session:$OTHER_TOKEN" \
+    "user:$PIN_TOKEN:presence" "user:$OTHER_TOKEN:presence" >/dev/null 2>&1 || true
+  # Each run makes three rate-limited POST /api/rooms calls, so a rerun inside
+  # the same minute window would trip the app's own 10-per-minute limit.
+  docker exec cinevibe-redis sh -c \
+    "redis-cli --scan --pattern 'ratelimit:127.0.0.1:*' | xargs -r redis-cli DEL" >/dev/null 2>&1 || true
+}
+
+db_cleanup
+docker exec cinevibe-postgres psql -U cinevibe -d cinevibe -q -c \
+  "INSERT INTO users (id, email, display_name, avatar_url, provider, provider_id) VALUES \
+   ('$PIN_TOKEN', 'pin@test.local', 'Pin User', 'https://example.com/a.png', 'google', 'pin-provider'), \
+   ('$OTHER_TOKEN', 'pin2@test.local', 'Pin Two', '', 'google', 'pin2-provider') \
+   ON CONFLICT DO NOTHING" >/dev/null
+
 docker exec cinevibe-redis redis-cli --no-raw SET "session:$PIN_TOKEN" "$PIN_USER" EX 3600 >/dev/null
+docker exec cinevibe-redis redis-cli --no-raw SET "session:$OTHER_TOKEN" "$OTHER_USER" EX 3600 >/dev/null
 
 (cd "$BACKEND" && go build -o "$OUT-server" ./cmd/server)
 "$OUT-server" >"$OUT-log" 2>&1 &
 SRV=$!
-trap 'rm -f "$OUT" "$OUT-server" "$OUT-log"; kill "$SRV" 2>/dev/null || true' EXIT
+trap 'db_cleanup; rm -f "$OUT" "$OUT-server" "$OUT-log"; kill "${SRV:-}" 2>/dev/null || true' EXIT
 
 for _ in $(seq 1 60); do
   curl -sf -o /dev/null "$BASE/api/health" && break
@@ -54,13 +79,20 @@ req() {
   {
     echo "### $label"
     echo "STATUS $code"
-    tr -d '\r' <"$HDRF" | grep -vi '^date:' | sort
+    tr -d '\r' <"$HDRF" | grep -viE '^(date|content-length):' | sort
     printf 'BODY %s\n' "$(tr -d '\n' <"$BODYF")"
   } | sed -E \
     -e 's/^([Ll]ocation: [^?]+)\?.*/\1<NORMALIZED>/' \
     -e 's/"message":"[^"]*"/"message":"<NORMALIZED>"/g' \
     -e 's/state=[A-Za-z0-9%._~-]*/state=<NORMALIZED>/g' \
-    -e 's/client_id=[^&"]*/client_id=<NORMALIZED>/g' >>"$TRANSCRIPT"
+    -e 's/client_id=[^&"]*/client_id=<NORMALIZED>/g' \
+    -e 's/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/<UUID>/g' \
+    -e 's/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})/<TS>/g' \
+    -e 's/eyJ[A-Za-z0-9._-]+/<JWT>/g' >>"$TRANSCRIPT"
+}
+
+note() {
+  printf '### %s\nVALUE %s\n' "$1" "$2" >>"$TRANSCRIPT"
 }
 
 UA="Authorization: Bearer $PIN_TOKEN"
@@ -97,8 +129,31 @@ req "POST /api/auth/refresh ok" -X POST -H "$UA" "$BASE/api/auth/refresh"
 req "POST /api/rooms empty-body" -X POST -H "$UA" -H "Content-Type: application/json" -d '{}' "$BASE/api/rooms"
 req "POST /api/rooms bad-mode" -X POST -H "$UA" -H "Content-Type: application/json" -d '{"title":"pin","room_mode":"banana","movies":[{"tmdb_id":1,"title":"m","poster_path":"","release_date":"","genre_ids":[]}]}' "$BASE/api/rooms"
 
-docker exec cinevibe-redis redis-cli --no-raw DEL "session:$PIN_TOKEN" >/dev/null
+OTHER="Authorization: Bearer $OTHER_TOKEN"
+
+req "POST /api/rooms create pin-room" -X POST -H "$UA" -H "Content-Type: application/json" \
+  -d '{"title":"pin-room","tags":[],"room_mode":"open","movies":[{"tmdb_id":1,"title":"Pin Movie","poster_path":"","release_date":"","genre_ids":[28]}]}' \
+  "$BASE/api/rooms"
+ROOM_ID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["room"]["id"])' "$BODYF" 2>/dev/null || true)
+if [ -z "$ROOM_ID" ]; then
+  echo "create pin-room failed, body: $(cat "$BODYF")" >&2
+  exit 1
+fi
+
+req "POST /api/rooms/:id/join master" -X POST -H "$UA" "$BASE/api/rooms/$ROOM_ID/join"
+req "POST /api/rooms/:id/close master" -X POST -H "$UA" "$BASE/api/rooms/$ROOM_ID/close"
+note "PRESENCE pointer after close" "$(docker exec cinevibe-redis redis-cli --no-raw EXISTS "user:$PIN_TOKEN:presence" | tr -d '\r')"
+req "POST /api/rooms/:id/join closed-by-other" -X POST -H "$OTHER" "$BASE/api/rooms/$ROOM_ID/join"
+req "GET /ws/room/:id closed" -H "$UA" "$BASE/ws/room/$ROOM_ID"
+req "POST /api/rooms/:id/join master-reopen" -X POST -H "$UA" "$BASE/api/rooms/$ROOM_ID/join"
+req "PATCH /api/rooms/:id/lock" -X PATCH -H "$UA" -H "Content-Type: application/json" -d '{"locked":true}' "$BASE/api/rooms/$ROOM_ID/lock"
+req "POST /api/rooms/:id/join locked-by-other" -X POST -H "$OTHER" "$BASE/api/rooms/$ROOM_ID/join"
+req "PATCH /api/rooms/:id/unlock" -X PATCH -H "$UA" -H "Content-Type: application/json" -d '{"locked":false}' "$BASE/api/rooms/$ROOM_ID/lock"
+req "GET /ws/room/:id live" -H "$UA" "$BASE/ws/room/$ROOM_ID"
+
+db_cleanup
 kill "$SRV" 2>/dev/null || true
+wait "$SRV" 2>/dev/null || true
 
 if [ "${1:-}" = "--diff" ]; then
   if diff -u "$ROOT/backend/scripts/api_contract_baseline.txt" "$TRANSCRIPT"; then

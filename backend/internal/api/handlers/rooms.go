@@ -3,6 +3,7 @@ package handlers
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -133,12 +134,18 @@ func (h *RoomHandler) Join(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	isMaster := room.CreatorID == user.ID
+
+	if !room.IsLive && !isMaster {
+		httpx.WriteJSON(w, http.StatusForbidden, models.ErrorResponse{Error: "room_closed"})
+		return
+	}
+
 	if room.IsLocked {
 		httpx.WriteJSON(w, http.StatusForbidden, models.ErrorResponse{Error: "room_locked"})
 		return
 	}
 
-	isMaster := room.CreatorID == user.ID
 	role := "listener"
 	if isMaster {
 		role = "master"
@@ -254,6 +261,15 @@ func (h *RoomHandler) Close(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.pg.Rooms.SetLive(r.Context(), id, false)
+
+	participants, _ := h.rd.Presence.GetParticipants(r.Context(), id)
+	for _, member := range participants {
+		userID, _, _ := strings.Cut(member, ":")
+		if uid, err := uuid.Parse(userID); err == nil {
+			h.rd.Presence.ClearUserPresence(r.Context(), uid)
+		}
+	}
+
 	h.rd.Presence.DeleteRoom(r.Context(), id)
 
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"message": "room closed"})

@@ -4,10 +4,13 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 	"github.com/nedo/cine-vibe-backend/internal/api/middleware"
+	"github.com/nedo/cine-vibe-backend/internal/models"
 	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
 	"github.com/nedo/cine-vibe-backend/internal/store/redis"
+	"github.com/nedo/cine-vibe-backend/pkg/httpx"
 )
 
 var upgrader = websocket.Upgrader{
@@ -33,6 +36,22 @@ func NewWSHandler(pg *postgres.Store, rd *redis.Store) *WSHandler {
 func (h *WSHandler) HandleRoom(w http.ResponseWriter, r *http.Request) {
 	user := middleware.UserFrom(r)
 
+	roomID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "invalid_id"})
+		return
+	}
+
+	room, err := h.pg.Rooms.FindByID(r.Context(), roomID)
+	if err != nil {
+		httpx.WriteJSON(w, http.StatusNotFound, models.ErrorResponse{Error: "not_found"})
+		return
+	}
+	if !room.IsLive {
+		httpx.WriteJSON(w, http.StatusForbidden, models.ErrorResponse{Error: "room_closed"})
+		return
+	}
+
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		return
@@ -42,7 +61,7 @@ func (h *WSHandler) HandleRoom(w http.ResponseWriter, r *http.Request) {
 		Hub:    h.hub,
 		Conn:   conn,
 		UserID: user.ID.String(),
-		RoomID: chi.URLParam(r, "id"),
+		RoomID: roomID.String(),
 		Send:   make(chan []byte, 256),
 	}
 
