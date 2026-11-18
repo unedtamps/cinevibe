@@ -5,7 +5,7 @@
 #   backend/scripts/api_contract.sh              print transcript to stdout
 #   backend/scripts/api_contract.sh --diff      replay and diff against api_contract_baseline.txt
 #
-# Prerequisites: docker compose up -d postgres redis, repo root .env present.
+# Prerequisites: docker compose up -d redis, repo root .env present.
 # The script seeds two users and a session for each, then removes them on exit.
 # Normalizations (both runs get them, so the diff only shows real changes):
 #   - Date and Content-Length headers dropped (Content-Length reflects the
@@ -35,11 +35,19 @@ PORT="${BACKEND_PORT:-8999}"
 BASE="http://127.0.0.1:$PORT"
 
 db_cleanup() {
-  docker exec cinevibe-postgres psql -U cinevibe -d cinevibe -q -c \
-    "DELETE FROM rooms WHERE creator_id IN ('$PIN_TOKEN', '$OTHER_TOKEN'); DELETE FROM users WHERE id IN ('$PIN_TOKEN', '$OTHER_TOKEN');" >/dev/null 2>&1 || true
+  for uid in "$PIN_TOKEN" "$OTHER_TOKEN"; do
+    room_ids=$(docker exec cinevibe-redis redis-cli --no-raw SMEMBERS "user:$uid:rooms" 2>/dev/null | tr -d '\r')
+    for rid in $room_ids; do
+      docker exec cinevibe-redis redis-cli --no-raw DEL \
+        "room:$rid" "room:$rid:participants" "room:$rid:speakers" "room:$rid:hand_raises" >/dev/null 2>&1 || true
+      docker exec cinevibe-redis redis-cli --no-raw ZREM rooms:live "$rid" >/dev/null 2>&1 || true
+    done
+    docker exec cinevibe-redis redis-cli --no-raw DEL \
+      "user:$uid" "user:$uid:rooms" "user:$uid:presence" "session:$uid" >/dev/null 2>&1 || true
+  done
   docker exec cinevibe-redis redis-cli --no-raw DEL \
-    "session:$PIN_TOKEN" "session:$OTHER_TOKEN" \
-    "user:$PIN_TOKEN:presence" "user:$OTHER_TOKEN:presence" >/dev/null 2>&1 || true
+    "user:email:pin@test.local" "user:email:pin2@test.local" \
+    "user:provider:google:pin-provider" "user:provider:google:pin2-provider" >/dev/null 2>&1 || true
   # Each run makes three rate-limited POST /api/rooms calls, so a rerun inside
   # the same minute window would trip the app's own 10-per-minute limit.
   docker exec cinevibe-redis sh -c \
@@ -47,11 +55,12 @@ db_cleanup() {
 }
 
 db_cleanup
-docker exec cinevibe-postgres psql -U cinevibe -d cinevibe -q -c \
-  "INSERT INTO users (id, email, display_name, avatar_url, provider, provider_id) VALUES \
-   ('$PIN_TOKEN', 'pin@test.local', 'Pin User', 'https://example.com/a.png', 'google', 'pin-provider'), \
-   ('$OTHER_TOKEN', 'pin2@test.local', 'Pin Two', '', 'google', 'pin2-provider') \
-   ON CONFLICT DO NOTHING" >/dev/null
+docker exec cinevibe-redis redis-cli --no-raw SET "user:$PIN_TOKEN" "$PIN_USER" >/dev/null
+docker exec cinevibe-redis redis-cli --no-raw SET "user:$OTHER_TOKEN" "$OTHER_USER" >/dev/null
+docker exec cinevibe-redis redis-cli --no-raw SET "user:email:pin@test.local" "$PIN_TOKEN" >/dev/null
+docker exec cinevibe-redis redis-cli --no-raw SET "user:email:pin2@test.local" "$OTHER_TOKEN" >/dev/null
+docker exec cinevibe-redis redis-cli --no-raw SET "user:provider:google:pin-provider" "$PIN_TOKEN" >/dev/null
+docker exec cinevibe-redis redis-cli --no-raw SET "user:provider:google:pin2-provider" "$OTHER_TOKEN" >/dev/null
 
 docker exec cinevibe-redis redis-cli --no-raw SET "session:$PIN_TOKEN" "$PIN_USER" EX 3600 >/dev/null
 docker exec cinevibe-redis redis-cli --no-raw SET "session:$OTHER_TOKEN" "$OTHER_USER" EX 3600 >/dev/null

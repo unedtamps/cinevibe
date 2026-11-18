@@ -12,14 +12,13 @@ import (
 	"github.com/nedo/cine-vibe-backend/internal/api/middleware"
 	"github.com/nedo/cine-vibe-backend/internal/api/websocket"
 	"github.com/nedo/cine-vibe-backend/internal/oauth"
-	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
 	"github.com/nedo/cine-vibe-backend/internal/store/redis"
 	"github.com/nedo/cine-vibe-backend/internal/tmdb"
 	"github.com/nedo/cine-vibe-backend/internal/webrtc"
 	"github.com/nedo/cine-vibe-backend/pkg/httpx"
 )
 
-func SetupRouter(cfg *config.Config, pg *postgres.Store, rd *redis.Store) http.Handler {
+func SetupRouter(cfg *config.Config, rd *redis.Store) http.Handler {
 	r := chi.NewRouter()
 
 	r.Use(chimw.Logger)
@@ -44,10 +43,10 @@ func SetupRouter(cfg *config.Config, pg *postgres.Store, rd *redis.Store) http.H
 		cfg.OAuth.Google.ClientSecret,
 		cfg.OAuth.Google.RedirectURL,
 	)
-	authHandler := handlers.NewAuthHandler(cfg, pg, rd, googleProvider)
-	roomHandler := handlers.NewRoomHandler(cfg, pg, rd, lk)
+	authHandler := handlers.NewAuthHandler(cfg, rd, googleProvider)
+	roomHandler := handlers.NewRoomHandler(cfg, rd, lk)
 	movieHandler := handlers.NewMovieHandler(tmdb.NewClient(cfg.TMDB.APIKey, cfg.TMDB.BaseURL))
-	wsHandler := websocket.NewWSHandler(pg, rd)
+	wsHandler := websocket.NewWSHandler(rd)
 
 	notFound := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")

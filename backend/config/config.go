@@ -8,7 +8,6 @@ import (
 type Config struct {
 	Port        string
 	Env         string
-	DatabaseDSN string
 	Redis       RedisConfig
 	JWT         JWTConfig
 	LiveKit     LiveKitConfig
@@ -55,10 +54,6 @@ func Load() *Config {
 	return &Config{
 		Port: getEnv("BACKEND_PORT", "8080"),
 		Env:  getEnv("ENV", "development"),
-		DatabaseDSN: getEnv(
-			"DATABASE_URL",
-			"postgres://cinevibe:cinevibe@localhost:5432/cinevibe?sslmode=disable",
-		),
 		Redis: RedisConfig{
 			Addr:     getEnv("REDIS_ADDR", "localhost:6379"),
 			Password: getEnv("REDIS_PASSWORD", ""),

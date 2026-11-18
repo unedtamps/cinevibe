@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/nedo/cine-vibe-backend/internal/models"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -15,62 +14,92 @@ type PresenceStore struct {
 	client *redis.Client
 }
 
-const (
-	presenceTTL = 24 * time.Hour
-)
+const presenceTTL = 24 * time.Hour
 
-func (s *PresenceStore) SetRoomState(ctx context.Context, roomID uuid.UUID, state *models.RoomState) error {
-	data, err := json.Marshal(state)
-	if err != nil {
-		return fmt.Errorf("marshal room state: %w", err)
-	}
-	return s.client.Set(ctx, roomStateKey(roomID), data, presenceTTL).Err()
-}
-
-func (s *PresenceStore) GetRoomState(ctx context.Context, roomID uuid.UUID) (*models.RoomState, error) {
-	data, err := s.client.Get(ctx, roomStateKey(roomID)).Bytes()
-	if err != nil {
-		return nil, err
-	}
-	var state models.RoomState
-	if err := json.Unmarshal(data, &state); err != nil {
-		return nil, fmt.Errorf("unmarshal room state: %w", err)
-	}
-	return &state, nil
-}
-
-func (s *PresenceStore) SetRoomField(ctx context.Context, roomID uuid.UUID, field, value string) error {
-	return s.client.HSet(ctx, roomFieldsKey(roomID), field, value).Err()
-}
-
-func (s *PresenceStore) GetRoomField(ctx context.Context, roomID uuid.UUID, field string) (string, error) {
-	return s.client.HGet(ctx, roomFieldsKey(roomID), field).Result()
+type RoomParticipant struct {
+	UserID   uuid.UUID `json:"user_id"`
+	Role     string    `json:"role"`
+	JoinedAt time.Time `json:"joined_at"`
 }
 
 func (s *PresenceStore) AddParticipant(ctx context.Context, roomID, userID uuid.UUID, role string) error {
-	member := fmt.Sprintf("%s:%s", userID, role)
-	return s.client.SAdd(ctx, roomParticipantsKey(roomID), member).Err()
+	data, err := json.Marshal(RoomParticipant{
+		UserID:   userID,
+		Role:     role,
+		JoinedAt: time.Now(),
+	})
+	if err != nil {
+		return fmt.Errorf("marshal participant: %w", err)
+	}
+
+	pipe := s.client.Pipeline()
+	pipe.HSet(ctx, roomParticipantsKey(roomID), userID.String(), data)
+	pipe.Expire(ctx, roomParticipantsKey(roomID), presenceTTL)
+	_, err = pipe.Exec(ctx)
+	return err
 }
 
 func (s *PresenceStore) RemoveParticipant(ctx context.Context, roomID, userID uuid.UUID) error {
 	pipe := s.client.Pipeline()
-	pipe.SRem(ctx, roomParticipantsKey(roomID), userID.String())
+	pipe.HDel(ctx, roomParticipantsKey(roomID), userID.String())
 	pipe.SRem(ctx, roomSpeakersKey(roomID), userID.String())
 	pipe.ZRem(ctx, roomHandRaisesKey(roomID), userID.String())
 	_, err := pipe.Exec(ctx)
 	return err
 }
 
-func (s *PresenceStore) GetParticipants(ctx context.Context, roomID uuid.UUID) ([]string, error) {
-	return s.client.SMembers(ctx, roomParticipantsKey(roomID)).Result()
+func (s *PresenceStore) GetParticipants(ctx context.Context, roomID uuid.UUID) ([]RoomParticipant, error) {
+	values, err := s.client.HGetAll(ctx, roomParticipantsKey(roomID)).Result()
+	if err != nil {
+		return nil, err
+	}
+
+	var participants []RoomParticipant
+	for _, value := range values {
+		var p RoomParticipant
+		if err := json.Unmarshal([]byte(value), &p); err != nil {
+			continue
+		}
+		participants = append(participants, p)
+	}
+	return participants, nil
+}
+
+func (s *PresenceStore) GetParticipant(ctx context.Context, roomID, userID uuid.UUID) (*RoomParticipant, error) {
+	value, err := s.client.HGet(ctx, roomParticipantsKey(roomID), userID.String()).Result()
+	if err != nil {
+		return nil, err
+	}
+	var p RoomParticipant
+	if err := json.Unmarshal([]byte(value), &p); err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+func (s *PresenceStore) SetParticipantRole(ctx context.Context, roomID, userID uuid.UUID, role string) error {
+	participant, err := s.GetParticipant(ctx, roomID, userID)
+	if err != nil {
+		return err
+	}
+	participant.Role = role
+	data, err := json.Marshal(participant)
+	if err != nil {
+		return fmt.Errorf("marshal participant: %w", err)
+	}
+	return s.client.HSet(ctx, roomParticipantsKey(roomID), userID.String(), data).Err()
 }
 
 func (s *PresenceStore) GetParticipantCount(ctx context.Context, roomID uuid.UUID) (int64, error) {
-	return s.client.SCard(ctx, roomParticipantsKey(roomID)).Result()
+	return s.client.HLen(ctx, roomParticipantsKey(roomID)).Result()
 }
 
 func (s *PresenceStore) AddSpeaker(ctx context.Context, roomID, userID uuid.UUID) error {
-	return s.client.SAdd(ctx, roomSpeakersKey(roomID), userID.String()).Err()
+	pipe := s.client.Pipeline()
+	pipe.SAdd(ctx, roomSpeakersKey(roomID), userID.String())
+	pipe.Expire(ctx, roomSpeakersKey(roomID), presenceTTL)
+	_, err := pipe.Exec(ctx)
+	return err
 }
 
 func (s *PresenceStore) RemoveSpeaker(ctx context.Context, roomID, userID uuid.UUID) error {
@@ -82,10 +111,14 @@ func (s *PresenceStore) GetSpeakers(ctx context.Context, roomID uuid.UUID) ([]st
 }
 
 func (s *PresenceStore) AddHandRaise(ctx context.Context, roomID, userID uuid.UUID) error {
-	return s.client.ZAdd(ctx, roomHandRaisesKey(roomID), redis.Z{
+	pipe := s.client.Pipeline()
+	pipe.ZAdd(ctx, roomHandRaisesKey(roomID), redis.Z{
 		Score:  float64(time.Now().Unix()),
 		Member: userID.String(),
-	}).Err()
+	})
+	pipe.Expire(ctx, roomHandRaisesKey(roomID), presenceTTL)
+	_, err := pipe.Exec(ctx)
+	return err
 }
 
 func (s *PresenceStore) RemoveHandRaise(ctx context.Context, roomID, userID uuid.UUID) error {
@@ -100,18 +133,12 @@ func (s *PresenceStore) SetUserRoom(ctx context.Context, userID, roomID uuid.UUI
 	return s.client.Set(ctx, userPresenceKey(userID), roomID.String(), presenceTTL).Err()
 }
 
-func (s *PresenceStore) GetUserRoom(ctx context.Context, userID uuid.UUID) (string, error) {
-	return s.client.Get(ctx, userPresenceKey(userID)).Result()
-}
-
 func (s *PresenceStore) ClearUserPresence(ctx context.Context, userID uuid.UUID) error {
 	return s.client.Del(ctx, userPresenceKey(userID)).Err()
 }
 
 func (s *PresenceStore) DeleteRoom(ctx context.Context, roomID uuid.UUID) error {
 	pipe := s.client.Pipeline()
-	pipe.Del(ctx, roomStateKey(roomID))
-	pipe.Del(ctx, roomFieldsKey(roomID))
 	pipe.Del(ctx, roomParticipantsKey(roomID))
 	pipe.Del(ctx, roomSpeakersKey(roomID))
 	pipe.Del(ctx, roomHandRaisesKey(roomID))
@@ -119,9 +146,18 @@ func (s *PresenceStore) DeleteRoom(ctx context.Context, roomID uuid.UUID) error 
 	return err
 }
 
-func roomStateKey(id uuid.UUID) string     { return fmt.Sprintf("room:%s:state", id) }
-func roomFieldsKey(id uuid.UUID) string    { return fmt.Sprintf("room:%s:fields", id) }
-func roomParticipantsKey(id uuid.UUID) string { return fmt.Sprintf("room:%s:participants", id) }
-func roomSpeakersKey(id uuid.UUID) string  { return fmt.Sprintf("room:%s:speakers", id) }
-func roomHandRaisesKey(id uuid.UUID) string { return fmt.Sprintf("room:%s:hand_raises", id) }
-func userPresenceKey(id uuid.UUID) string  { return fmt.Sprintf("user:%s:presence", id) }
+func roomParticipantsKey(id uuid.UUID) string {
+	return fmt.Sprintf("room:%s:participants", id)
+}
+
+func roomSpeakersKey(id uuid.UUID) string {
+	return fmt.Sprintf("room:%s:speakers", id)
+}
+
+func roomHandRaisesKey(id uuid.UUID) string {
+	return fmt.Sprintf("room:%s:hand_raises", id)
+}
+
+func userPresenceKey(id uuid.UUID) string {
+	return fmt.Sprintf("user:%s:presence", id)
+}

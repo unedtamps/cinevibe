@@ -7,15 +7,13 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/nedo/cine-vibe-backend/internal/models"
-	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
 	"github.com/nedo/cine-vibe-backend/internal/store/redis"
 )
 
 type Hub struct {
 	sync.RWMutex
-	Rooms   map[string]map[*Client]bool
-	pg      *postgres.Store
-	rd      *redis.Store
+	Rooms map[string]map[*Client]bool
+	rd    *redis.Store
 
 	Register   chan *Client
 	Unregister chan *Client
@@ -28,10 +26,9 @@ type RoomMessage struct {
 	Exclude string
 }
 
-func NewHub(pg *postgres.Store, rd *redis.Store) *Hub {
+func NewHub(rd *redis.Store) *Hub {
 	return &Hub{
 		Rooms:      make(map[string]map[*Client]bool),
-		pg:         pg,
 		rd:         rd,
 		Register:   make(chan *Client),
 		Unregister: make(chan *Client),
@@ -219,17 +216,17 @@ func (h *Hub) handleMakeMaster(c *Client, msg models.WSMessage) {
 	ctx := context.Background()
 
 	// Validate: only current master can transfer
-	role, err := h.pg.Rooms.GetParticipantRole(ctx, roomUID, userUID)
+	role, err := h.rd.Rooms.GetParticipantRole(ctx, roomUID, userUID)
 	if err != nil || role != "master" {
 		return
 	}
 
 	// Demote old master to listener
-	h.pg.Rooms.SetParticipantRole(ctx, roomUID, userUID, "listener")
+	h.rd.Rooms.SetParticipantRole(ctx, roomUID, userUID, "listener")
 	// Promote target to master
-	h.pg.Rooms.SetParticipantRole(ctx, roomUID, targetUID, "master")
+	h.rd.Rooms.SetParticipantRole(ctx, roomUID, targetUID, "master")
 	// Update room creator
-	h.pg.Rooms.SetCreator(ctx, roomUID, targetUID)
+	h.rd.Rooms.SetCreator(ctx, roomUID, targetUID)
 
 	// Revoke old master's mic and clear presence
 	h.rd.Presence.RemoveSpeaker(ctx, roomUID, userUID)
@@ -266,7 +263,7 @@ func (h *Hub) broadcastParticipantJoined(c *Client) {
 	roomUID, _ := parseUUIDs(c)
 	ctx := context.Background()
 
-	participants, _ := h.pg.Rooms.GetParticipants(ctx, roomUID)
+	participants, _ := h.rd.Rooms.GetParticipants(ctx, roomUID)
 	var joinedParticipant *models.Participant
 	for _, p := range participants {
 		if p.UserID.String() == c.UserID {
@@ -299,7 +296,6 @@ func (h *Hub) broadcastParticipantLeft(c *Client) {
 	ctx := context.Background()
 	h.rd.Presence.RemoveParticipant(ctx, roomUID, userUID)
 	h.rd.Presence.ClearUserPresence(ctx, userUID)
-	h.pg.Rooms.RemoveParticipant(ctx, roomUID, userUID)
 
 	h.Broadcast <- &RoomMessage{
 		RoomID: c.RoomID,
@@ -313,12 +309,12 @@ func (h *Hub) broadcastParticipantLeft(c *Client) {
 func (h *Hub) buildRoomState(roomUID uuid.UUID) *models.RoomState {
 	ctx := context.Background()
 
-	room, err := h.pg.Rooms.FindByID(ctx, roomUID)
+	room, err := h.rd.Rooms.FindByID(ctx, roomUID)
 	if err != nil {
 		return nil
 	}
 
-	participants, _ := h.pg.Rooms.GetParticipants(ctx, roomUID)
+	participants, _ := h.rd.Rooms.GetParticipants(ctx, roomUID)
 	speakers, _ := h.rd.Presence.GetSpeakers(ctx, roomUID)
 	handRaises, _ := h.rd.Presence.GetHandRaises(ctx, roomUID)
 

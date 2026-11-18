@@ -9,10 +9,11 @@ import (
 )
 
 type Store struct {
-	Client    *redis.Client
-	Sessions  *SessionStore
-	Presence  *PresenceStore
-	PubSub    *PubSubStore
+	Client   *redis.Client
+	Sessions *SessionStore
+	Presence *PresenceStore
+	Users    *UserStore
+	Rooms    *RoomStore
 }
 
 func New(ctx context.Context, cfg config.RedisConfig) (*Store, error) {
@@ -29,7 +30,8 @@ func New(ctx context.Context, cfg config.RedisConfig) (*Store, error) {
 	s := &Store{Client: rdb}
 	s.Sessions = &SessionStore{client: rdb}
 	s.Presence = &PresenceStore{client: rdb}
-	s.PubSub = &PubSubStore{client: rdb}
+	s.Users = &UserStore{client: rdb}
+	s.Rooms = NewRoomStore(rdb, s.Presence, s.Users)
 	return s, nil
 }
 

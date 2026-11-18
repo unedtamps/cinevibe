@@ -207,7 +207,7 @@ STATUS 201
 
 Content-Type: application/json; charset=utf-8
 HTTP/1.1 201 Created
-BODY {"room":{"id":"<UUID>","creator_id":"<UUID>","title":"pin-room","tags":[],"room_mode":"open","is_locked":false,"is_live":false,"image_url":"","genres":["Action"],"created_at":"<TS>","movies":[{"id":"<UUID>","room_id":"<UUID>","tmdb_id":1,"title":"Pin Movie","poster_path":"","release_date":"","genre_ids":[28],"created_at":"<TS>"}]}}
+BODY {"room":{"id":"<UUID>","creator_id":"<UUID>","title":"pin-room","tags":[],"room_mode":"open","is_locked":false,"is_live":false,"image_url":"","genres":["Action"],"created_at":"<TS>","creator_name":"Pin User","movies":[{"id":"<UUID>","room_id":"<UUID>","tmdb_id":1,"title":"Pin Movie","poster_path":"","release_date":"","genre_ids":[28],"created_at":"<TS>"}]}}
 ### POST /api/rooms/:id/join master
 STATUS 200
 
