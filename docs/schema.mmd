@@ -5,6 +5,7 @@
 %% Title search filters live rooms in Go. No server-side index backs it.
 %% Participant count is SCARD on room:{id}:participants.
 %% There is no join history. Participants are current-only.
+%% user:{id}:rooms holds rooms the user created, not rooms they are in. Current room is user:{id}:presence.
 %% ratelimit:{ip}:{path} keys are infra counters with a TTL, not domain data.
 
 flowchart TD
@@ -17,14 +18,14 @@ flowchart TD
     subgraph rooms
         R["room:{id} = {room JSON, movies[], creator_name}<br/>string"]
         RL["rooms:live = {room_id -> created_at}<br/>zset"]
-        UR["user:{id}:rooms = {room_id, ...}<br/>set"]
+        UR["user:{id}:rooms = {room_id, ...}<br/>set, rooms this user created"]
     end
 
     subgraph presence
         RP["room:{id}:participants = {user_id:role, ...}<br/>set, TTL 24h"]
         RS["room:{id}:speakers = {user_id, ...}<br/>set, TTL 24h"]
         RH["room:{id}:hand_raises = {user_id -> raised_at}<br/>zset, TTL 24h"]
-        PR["user:{id}:presence = {room_id}<br/>string, TTL 24h"]
+        PR["user:{id}:presence = {room_id}<br/>string, current room, TTL 24h"]
     end
 
     subgraph sessions
