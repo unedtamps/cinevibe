@@ -34,7 +34,6 @@ yarn-error.log*
 # env files
 .env*
 !.env.example
-!.envrc
 
 # vercel
 .vercel

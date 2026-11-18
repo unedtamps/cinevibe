@@ -24,8 +24,7 @@ Voice-based social club for cinephiles — real-time audio discussions about fil
 │   └── app/             # routes, components, lib
 ├── docker-compose.yml   # postgres, redis, livekit, backend, frontend
 ├── Makefile             # dev / dev-frontend / dev-backend
-├── .env.example         # all config in one place
-└── .envrc               # direnv auto-loads .env
+└── .env.example         # all config in one place
 ```
 
 ## Quick Start
@@ -34,7 +33,7 @@ Voice-based social club for cinephiles — real-time audio discussions about fil
 
 - **Go** 1.24+ and **Node.js** 20+
 - **PostgreSQL** 17 and **Redis** 8.6 (via Docker or local)
-- [direnv](https://direnv.net/) (auto-loads `.env`)
+- [Infisical CLI](https://infisical.com/docs/cli/overview) (logged in, secrets in the project's `dev` environment)
 
 ### Infrastructure
 
@@ -45,8 +44,7 @@ docker compose up -d postgres redis livekit   # start DB + cache + LiveKit (dev)
 ### Backend
 
 ```bash
-direnv allow                          # one-time, trusts .envrc
-go run ./backend/cmd/server           # start on :8999
+make dev-backend                      # start on :8999 (secrets via infisical)
 ```
 
 ### Frontend
@@ -92,8 +90,8 @@ Movie search is proxied through the backend. Set `TMDB_API_KEY` in `.env` — it
 | Target | Description |
 |--------|-------------|
 | `make dev` | Run frontend + backend in parallel |
-| `make dev-frontend` | `cd frontend && npm run dev` (loads `.env` via direnv) |
-| `make dev-backend` | `go run ./backend/cmd/server` (loads `.env` via direnv) |
+| `make dev-frontend` | `cd frontend && infisical run --env=dev -- npm run dev` |
+| `make dev-backend` | `cd backend && infisical run --env=dev -- go run cmd/server/main.go` |
 
 ## Tech Stack
 
