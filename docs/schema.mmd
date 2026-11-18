@@ -9,26 +9,26 @@
 
 flowchart TD
     subgraph identity
-        U["user:{id}<br/>string, user JSON"]
-        UE["user:email:{email}<br/>SETNX, holds a user id"]
-        UP["user:provider:{provider}:{pid}<br/>SETNX, holds a user id"]
+        U["user:{id} = {user JSON}<br/>string"]
+        UE["user:email:{email} = {user_id}<br/>string, SETNX"]
+        UP["user:provider:{provider}:{pid} = {user_id}<br/>string, SETNX"]
     end
 
     subgraph rooms
-        R["room:{id}<br/>string, room JSON with movies<br/>and a denormalized creator_name"]
-        RL["rooms:live<br/>zset, member is a room id<br/>score is created_at"]
-        UR["user:{id}:rooms<br/>set of room ids"]
+        R["room:{id} = {room JSON, movies[], creator_name}<br/>string"]
+        RL["rooms:live = {room_id -> created_at}<br/>zset"]
+        UR["user:{id}:rooms = {room_id, ...}<br/>set"]
     end
 
     subgraph presence
-        RP["room:{id}:participants<br/>set, member is user_id:role<br/>TTL 24h"]
-        RS["room:{id}:speakers<br/>set of user ids<br/>TTL 24h"]
-        RH["room:{id}:hand_raises<br/>zset, score is the raise time<br/>TTL 24h"]
-        PR["user:{id}:presence<br/>string, current room id<br/>TTL 24h"]
+        RP["room:{id}:participants = {user_id:role, ...}<br/>set, TTL 24h"]
+        RS["room:{id}:speakers = {user_id, ...}<br/>set, TTL 24h"]
+        RH["room:{id}:hand_raises = {user_id -> raised_at}<br/>zset, TTL 24h"]
+        PR["user:{id}:presence = {room_id}<br/>string, TTL 24h"]
     end
 
     subgraph sessions
-        S["session:{token}<br/>string, user JSON<br/>TTL 24h"]
+        S["session:{token} = {user JSON}<br/>string, TTL 24h"]
     end
 
     UE -->|"resolves an email to"| U
