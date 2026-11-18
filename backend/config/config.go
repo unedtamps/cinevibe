@@ -46,6 +46,9 @@ type OAuthProviderConfig struct {
 	ClientID     string
 	ClientSecret string
 	RedirectURL  string
+	AuthURL      string
+	TokenURL     string
+	UserInfoURL  string
 }
 
 func Load() *Config {
@@ -76,6 +79,9 @@ func Load() *Config {
 					"GOOGLE_REDIRECT_URL",
 					"http://localhost:8080/api/auth/google/callback",
 				),
+				AuthURL:     getEnv("GOOGLE_AUTH_URL", "https://accounts.google.com/o/oauth2/auth"),
+				TokenURL:    getEnv("GOOGLE_TOKEN_URL", "https://oauth2.googleapis.com/token"),
+				UserInfoURL: getEnv("GOOGLE_USERINFO_URL", "https://www.googleapis.com/oauth2/v2/userinfo"),
 			},
 		},
 		FrontendURL: getEnv("FRONTEND_URL", "http://localhost:3000"),

@@ -7,7 +7,6 @@ import (
 	"net/http"
 
 	"golang.org/x/oauth2"
-	"golang.org/x/oauth2/google"
 )
 
 type UserInfo struct {
@@ -18,22 +17,36 @@ type UserInfo struct {
 	Avatar   string
 }
 
-type GoogleProvider struct {
-	config *oauth2.Config
+type Config struct {
+	ClientID     string
+	ClientSecret string
+	RedirectURL  string
+	AuthURL      string
+	TokenURL     string
+	UserInfoURL  string
 }
 
-func NewGoogleProvider(clientID, clientSecret, redirectURL string) *GoogleProvider {
+type GoogleProvider struct {
+	config      *oauth2.Config
+	userInfoURL string
+}
+
+func NewGoogleProvider(cfg Config) *GoogleProvider {
 	return &GoogleProvider{
 		config: &oauth2.Config{
-			ClientID:     clientID,
-			ClientSecret: clientSecret,
-			RedirectURL:  redirectURL,
+			ClientID:     cfg.ClientID,
+			ClientSecret: cfg.ClientSecret,
+			RedirectURL:  cfg.RedirectURL,
 			Scopes: []string{
 				"https://www.googleapis.com/auth/userinfo.email",
 				"https://www.googleapis.com/auth/userinfo.profile",
 			},
-			Endpoint: google.Endpoint,
+			Endpoint: oauth2.Endpoint{
+				AuthURL:  cfg.AuthURL,
+				TokenURL: cfg.TokenURL,
+			},
 		},
+		userInfoURL: cfg.UserInfoURL,
 	}
 }
 
@@ -48,7 +61,7 @@ func (p *GoogleProvider) Exchange(ctx context.Context, code string) (*UserInfo, 
 	}
 
 	client := p.config.Client(ctx, token)
-	resp, err := client.Get("https://www.googleapis.com/oauth2/v2/userinfo")
+	resp, err := client.Get(p.userInfoURL)
 	if err != nil {
 		return nil, fmt.Errorf("get userinfo: %w", err)
 	}

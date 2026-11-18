@@ -38,11 +38,14 @@ func SetupRouter(cfg *config.Config, rd *redis.Store) http.Handler {
 
 	lk := webrtc.NewLiveKitService(cfg.LiveKit)
 
-	googleProvider := oauth.NewGoogleProvider(
-		cfg.OAuth.Google.ClientID,
-		cfg.OAuth.Google.ClientSecret,
-		cfg.OAuth.Google.RedirectURL,
-	)
+	googleProvider := oauth.NewGoogleProvider(oauth.Config{
+		ClientID:     cfg.OAuth.Google.ClientID,
+		ClientSecret: cfg.OAuth.Google.ClientSecret,
+		RedirectURL:  cfg.OAuth.Google.RedirectURL,
+		AuthURL:      cfg.OAuth.Google.AuthURL,
+		TokenURL:     cfg.OAuth.Google.TokenURL,
+		UserInfoURL:  cfg.OAuth.Google.UserInfoURL,
+	})
 	authHandler := handlers.NewAuthHandler(cfg, rd, googleProvider)
 	roomHandler := handlers.NewRoomHandler(cfg, rd, lk)
 	movieHandler := handlers.NewMovieHandler(tmdb.NewClient(cfg.TMDB.APIKey, cfg.TMDB.BaseURL))
