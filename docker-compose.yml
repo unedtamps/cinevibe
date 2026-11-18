@@ -12,6 +12,16 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+  redisinsight:
+    container_name: cinevibe-redisinsight
+    image: redis/redisinsight:latest
+    ports:
+      - "5540:5540"
+    volumes:
+      - redisinsightdata:/data
+    depends_on:
+      redis:
+        condition: service_healthy
   livekit:
     container_name: cinevibe-livekit
     image: livekit/livekit-server:latest
@@ -85,3 +95,4 @@ services:
         condition: service_healthy
 volumes:
   redisdata:
+  redisinsightdata:

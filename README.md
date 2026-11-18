@@ -23,7 +23,7 @@ Voice-based social club for cinephiles — real-time audio discussions about fil
 ├── frontend/            # Next.js 16 frontend
 │   └── app/             # routes, components, lib
 ├── docs/                # storage layout (mermaid)
-├── docker-compose.yml   # redis, livekit, backend, frontend
+├── docker-compose.yml   # redis, redisinsight, livekit, backend, frontend
 ├── docker-compose.e2e.yml # isolated test stack (ports 8998, 6380, 8081)
 ├── Makefile             # dev / dev-frontend / dev-backend
 └── .env.example         # all config in one place
@@ -42,6 +42,8 @@ Voice-based social club for cinephiles — real-time audio discussions about fil
 ```bash
 make infra-up                         # start Redis + LiveKit (env via infisical)
 ```
+
+RedisInsight runs at http://localhost:5540. Add a connection to `redis:6379` to browse keys, both containers share the compose network.
 
 ### Backend
 
@@ -94,7 +96,7 @@ Movie search is proxied through the backend. Set `TMDB_API_KEY` in the Infisical
 | `make dev` | Run frontend + backend in parallel |
 | `make dev-frontend` | `cd frontend && infisical run --env=dev -- npm run dev` |
 | `make dev-backend` | `cd backend && infisical run --env=dev -- go run cmd/server/main.go` |
-| `make infra-up` | `docker compose up -d redis livekit` (env via infisical) |
+| `make infra-up` | `docker compose up -d redis livekit redisinsight` (env via infisical) |
 | `make compose-up` | Full stack in Docker (env via infisical) |
 | `make test-integration` | In-process tests against Redis on :6380, stubbed Google and TMDB |
 | `make test-e2e` | Build the e2e stack, run the containerized tests, tear it down |
