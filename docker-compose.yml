@@ -6,6 +6,8 @@ services:
       POSTGRES_DB: cinevibe
       POSTGRES_USER: cinevibe
       POSTGRES_PASSWORD: cinevibe
+    ports:
+      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -13,19 +15,37 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-
   redis:
     container_name: cinevibe-redis
     image: redis:8.6-alpine
+    ports:
+      - "6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 5
-
+  livekit:
+    container_name: cinevibe-livekit
+    image: livekit/livekit-server:latest
+    environment:
+      # Local dev SFU. Keys come from .env (LIVEKIT_API_KEY / LIVEKIT_API_SECRET)
+      # so the backend mints tokens with the same pair LiveKit accepts.
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          use_external_ip: false
+        keys:
+          ${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
   backend:
     container_name: cinevibe-backend
-    image: unedotamps/cinevibe-backend
+    # image: unedotamps/cinevibe-backend
     build:
       context: backend
       dockerfile: Dockerfile
@@ -39,16 +59,14 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test:
-        ["CMD-SHELL", "wget -qO- http://localhost:8999/api/health || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8999/api/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 10s
-
   frontend:
     container_name: cinevibe-frontend
-    image: unedotamps/cinevibe-frontend
+    # image: unedotamps/cinevibe-frontend
     build:
       context: frontend
       dockerfile: Dockerfile
@@ -62,6 +80,5 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-
 volumes:
   pgdata:

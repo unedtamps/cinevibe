@@ -22,7 +22,7 @@ Voice-based social club for cinephiles — real-time audio discussions about fil
 │       └── webrtc/      # LiveKit token issuance
 ├── frontend/            # Next.js 16 frontend
 │   └── app/             # routes, components, lib
-├── docker-compose.yml   # postgres, redis, backend, frontend
+├── docker-compose.yml   # postgres, redis, livekit, backend, frontend
 ├── Makefile             # dev / dev-frontend / dev-backend
 ├── .env.example         # all config in one place
 └── .envrc               # direnv auto-loads .env
@@ -39,7 +39,7 @@ Voice-based social club for cinephiles — real-time audio discussions about fil
 ### Infrastructure
 
 ```bash
-docker compose up -d postgres redis   # start DB + cache
+docker compose up -d postgres redis livekit   # start DB + cache + LiveKit (dev)
 ```
 
 ### Backend
@@ -69,7 +69,19 @@ OAuth login via Google. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOO
 
 ## Voice (WebRTC)
 
-Uses [LiveKit Cloud](https://livekit.io). Set `NEXT_PUBLIC_LIVEKIT_URL` in the root `.env` (consumed by the frontend build via the Docker build arg) and `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` in `.env`.
+Audio goes through [LiveKit](https://livekit.io).
+
+**Local development:** run LiveKit with Docker.
+
+```bash
+docker compose up -d livekit    # ws://localhost:7880
+```
+
+In `.env`:
+- `NEXT_PUBLIC_LIVEKIT_URL=ws://localhost:7880`
+- `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` — the compose service serves the same pair it reads from `.env`, so the backend's tokens are always accepted. The secret must be at least 32 characters.
+
+**Production:** use [LiveKit Cloud](https://livekit.io) (or self-host). Set `NEXT_PUBLIC_LIVEKIT_URL` to its `wss://` URL (consumed by the frontend build via the Docker build arg) and `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` in `.env`.
 
 ## Movies (TMDB)
 
@@ -91,6 +103,6 @@ Movie search is proxied through the backend. Set `TMDB_API_KEY` in `.env` — it
 | Backend | Go 1.24, Gin, gorilla/websocket, pgx/v5, go-redis/v9, golang-migrate/v4, livekit/protocol |
 | Database | PostgreSQL 17 |
 | Cache | Redis 8.6 |
-| WebRTC | LiveKit Cloud |
+| WebRTC | LiveKit (Cloud in prod, local Docker in dev) |
 | Auth | Google OAuth 2.0 |
 | Movies | TMDB API (server-side proxy) |
