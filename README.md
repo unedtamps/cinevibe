@@ -16,14 +16,14 @@ Voice-based social club for cinephiles — real-time audio discussions about fil
 │   ├── config/          # env-driven config
 │   └── internal/
 │       ├── api/         # HTTP routes, middleware, websocket
-│       ├── store/       # postgres + redis
+│       ├── store/       # redis stores
 │       ├── oauth/       # Google OAuth flow
 │       ├── tmdb/        # movie search proxy
 │       └── webrtc/      # LiveKit token issuance
 ├── frontend/            # Next.js 16 frontend
 │   └── app/             # routes, components, lib
 ├── docs/                # storage layout (mermaid)
-├── docker-compose.yml   # postgres, redis, livekit, backend, frontend
+├── docker-compose.yml   # redis, livekit, backend, frontend
 ├── Makefile             # dev / dev-frontend / dev-backend
 └── .env.example         # all config in one place
 ```
@@ -33,13 +33,13 @@ Voice-based social club for cinephiles — real-time audio discussions about fil
 ### Dependencies
 
 - **Go** 1.24+ and **Node.js** 20+
-- **PostgreSQL** 17 and **Redis** 8.6 (via Docker or local)
+- **Redis** 8.6 (via Docker or local, AOF persistence on)
 - [Infisical CLI](https://infisical.com/docs/cli/overview) (logged in, secrets in the project's `dev` environment)
 
 ### Infrastructure
 
 ```bash
-make infra-up                         # start DB + cache + LiveKit (env via infisical)
+make infra-up                         # start Redis + LiveKit (env via infisical)
 ```
 
 ### Backend
@@ -93,7 +93,7 @@ Movie search is proxied through the backend. Set `TMDB_API_KEY` in the Infisical
 | `make dev` | Run frontend + backend in parallel |
 | `make dev-frontend` | `cd frontend && infisical run --env=dev -- npm run dev` |
 | `make dev-backend` | `cd backend && infisical run --env=dev -- go run cmd/server/main.go` |
-| `make infra-up` | `docker compose up -d postgres redis livekit` (env via infisical) |
+| `make infra-up` | `docker compose up -d redis livekit` (env via infisical) |
 | `make compose-up` | Full stack in Docker (env via infisical) |
 
 ## Tech Stack
@@ -102,7 +102,7 @@ Movie search is proxied through the backend. Set `TMDB_API_KEY` in the Infisical
 |-------|------|
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Motion, livekit-client, @livekit/components-react |
 | Backend | Go 1.24, chi, gorilla/websocket, pgx/v5, go-redis/v9, golang-migrate/v4, livekit/protocol |
-| Database | PostgreSQL 17 |
+| Storage | Redis 8.6 (AOF) |
 | Cache | Redis 8.6 |
 | WebRTC | LiveKit (Cloud in prod, local Docker in dev) |
 | Auth | Google OAuth 2.0 |

@@ -8,7 +8,7 @@ dev-backend:
 	cd backend && infisical run --env=dev -- go run cmd/server/main.go
 
 infra-up:
-	infisical run --env=dev -- docker compose up -d postgres redis livekit
+	infisical run --env=dev -- docker compose up -d redis livekit
 
 compose-up:
 	infisical run --env=dev -- docker compose up -d

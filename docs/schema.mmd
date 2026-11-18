@@ -1,9 +1,8 @@
-%% Proposed storage layout for the all-in-on-Redis migration, the agreed target state.
-%% The running system still uses Postgres until the migration lands, see backend/internal/store/postgres/.
+%% Storage layout. Redis is the system of record, with AOF persistence (appendonly yes).
 %% Render with: mmdc -i docs/schema.mmd -o schema.svg
 %% Redis becomes the system of record and runs with AOF persistence (appendonly yes).
 %% Title search filters live rooms in Go. No server-side index backs it.
-%% Participant count is SCARD on room:{id}:participants.
+%% Participant count is HLEN on room:{id}:participants.
 %% There is no join history. Participants are current-only.
 %% user:{id}:rooms holds rooms the user created, not rooms they are in. Current room is user:{id}:presence.
 %% ratelimit:{ip}:{path} keys are infra counters with a TTL, not domain data.
@@ -22,7 +21,7 @@ flowchart TD
     end
 
     subgraph presence
-        RP["room:{id}:participants = {user_id:role, ...}<br/>set, TTL 24h"]
+        RP["room:{id}:participants = {user_id -> {role, joined_at}}<br/>hash, TTL 24h"]
         RS["room:{id}:speakers = {user_id, ...}<br/>set, TTL 24h"]
         RH["room:{id}:hand_raises = {user_id -> raised_at}<br/>zset, TTL 24h"]
         PR["user:{id}:presence = {room_id}<br/>string, current room, TTL 24h"]

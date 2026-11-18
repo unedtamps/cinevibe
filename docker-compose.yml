@@ -1,25 +1,12 @@
 services:
-  postgres:
-    container_name: cinevibe-postgres
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_DB: cinevibe
-      POSTGRES_USER: cinevibe
-      POSTGRES_PASSWORD: cinevibe
-    ports:
-      - "5432:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cinevibe"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
   redis:
     container_name: cinevibe-redis
     image: redis:8.6-alpine
+    command: ["redis-server", "--appendonly", "yes"]
     ports:
       - "6379:6379"
+    volumes:
+      - redisdata:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -53,10 +40,9 @@ services:
     ports:
       - "8999:8999"
     # Values resolve from the shell env injected by `make compose-up`
-    # (infisical). Only the two service-host values are pinned here because
-    # the dev environment stores host-style 127.0.0.1 addresses.
+    # (infisical). The Redis host is pinned here because the dev
+    # environment stores host-style 127.0.0.1 addresses.
     environment:
-      DATABASE_URL: postgres://cinevibe:cinevibe@postgres:5432/cinevibe?sslmode=disable
       REDIS_ADDR: redis:6379
       BACKEND_PORT: ${BACKEND_PORT:-8999}
       ENV: ${ENV:-development}
@@ -73,8 +59,6 @@ services:
       TMDB_API_KEY: ${TMDB_API_KEY}
       TMDB_API_URL: ${TMDB_API_URL:-https://api.themoviedb.org/3}
     depends_on:
-      postgres:
-        condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
@@ -100,4 +84,4 @@ services:
       backend:
         condition: service_healthy
 volumes:
-  pgdata:
+  redisdata:
