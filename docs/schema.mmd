@@ -1,8 +1,11 @@
-# Database schema
+%% Database schema. Source of truth: backend/internal/store/postgres/migrations/
+%% Render with: mmdc -i docs/schema.mmd -o schema.svg
+%% Every foreign key uses ON DELETE CASCADE.
+%% Partial indexes: idx_rooms_live covers only is_live = true, idx_rp_room only left_at IS NULL.
+%% idx_rooms_genres is a GIN index on the genres array.
+%% room_participants has no unique constraint on (room_id, user_id), so rejoining inserts a new row.
+%% schema_migrations belongs to golang-migrate, not the domain.
 
-The source of truth is the SQL migrations in `backend/internal/store/postgres/migrations/`. This page mirrors them. To check that the diagram still parses after an edit, run `mmdc -i docs/schema.md -o /tmp/schema-check.svg`.
-
-```mermaid
 erDiagram
     users ||--o{ rooms : creates
     users ||--o{ room_participants : joins
@@ -53,12 +56,3 @@ erDiagram
         integer_array genre_ids "NOT NULL, default '{}'"
         timestamptz created_at "NOT NULL, default now()"
     }
-```
-
-## Constraints the diagram cannot show
-
-- Every foreign key uses `ON DELETE CASCADE`. Deleting a user removes the rooms they created, their participant rows, and those rooms' movies.
-- `idx_rooms_live` indexes only rows with `is_live = true`, and `idx_rp_room` indexes only rows with `left_at IS NULL`. Both are partial indexes.
-- `idx_rooms_genres` is a GIN index on the `genres` array, for genre filtering.
-- `room_participants` has no unique constraint on `(room_id, user_id)`. Rejoining a room inserts a new row.
-- The `schema_migrations` table belongs to golang-migrate. It tracks migration versions and is not part of the domain schema.
