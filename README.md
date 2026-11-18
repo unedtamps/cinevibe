@@ -38,7 +38,7 @@ Voice-based social club for cinephiles — real-time audio discussions about fil
 ### Infrastructure
 
 ```bash
-docker compose up -d postgres redis livekit   # start DB + cache + LiveKit (dev)
+make infra-up                         # start DB + cache + LiveKit (env via infisical)
 ```
 
 ### Backend
@@ -63,7 +63,7 @@ make dev                              # frontend (:3000) + backend (:8999) in pa
 
 ## Auth
 
-OAuth login via Google. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URL` in `.env`.
+OAuth login via Google. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URL` in the Infisical `dev` environment.
 
 ## Voice (WebRTC)
 
@@ -72,18 +72,18 @@ Audio goes through [LiveKit](https://livekit.io).
 **Local development:** run LiveKit with Docker.
 
 ```bash
-docker compose up -d livekit    # ws://localhost:7880
+make infra-up    # ws://localhost:7880
 ```
 
-In `.env`:
+In the Infisical `dev` environment:
 - `NEXT_PUBLIC_LIVEKIT_URL=ws://localhost:7880`
-- `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` — the compose service serves the same pair it reads from `.env`, so the backend's tokens are always accepted. The secret must be at least 32 characters.
+- `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` — the compose service and the backend read the same pair, so the backend's tokens are always accepted. The secret must be at least 32 characters.
 
 **Production:** use [LiveKit Cloud](https://livekit.io) (or self-host). Set `NEXT_PUBLIC_LIVEKIT_URL` to its `wss://` URL (consumed by the frontend build via the Docker build arg) and `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` in `.env`.
 
 ## Movies (TMDB)
 
-Movie search is proxied through the backend. Set `TMDB_API_KEY` in `.env` — it is used server-side only and never exposed to the browser.
+Movie search is proxied through the backend. Set `TMDB_API_KEY` in the Infisical `dev` environment — it is used server-side only and never exposed to the browser.
 
 ## Makefile (root)
 
@@ -92,6 +92,8 @@ Movie search is proxied through the backend. Set `TMDB_API_KEY` in `.env` — it
 | `make dev` | Run frontend + backend in parallel |
 | `make dev-frontend` | `cd frontend && infisical run --env=dev -- npm run dev` |
 | `make dev-backend` | `cd backend && infisical run --env=dev -- go run cmd/server/main.go` |
+| `make infra-up` | `docker compose up -d postgres redis livekit` (env via infisical) |
+| `make compose-up` | Full stack in Docker (env via infisical) |
 
 ## Tech Stack
 

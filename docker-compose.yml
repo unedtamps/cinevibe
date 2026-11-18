@@ -29,8 +29,9 @@ services:
     container_name: cinevibe-livekit
     image: livekit/livekit-server:latest
     environment:
-      # Local dev SFU. Keys come from .env (LIVEKIT_API_KEY / LIVEKIT_API_SECRET)
-      # so the backend mints tokens with the same pair LiveKit accepts.
+      # Local dev SFU. Keys resolve from the env injected by `make infra-up`
+      # or `make compose-up` (infisical), so the backend mints tokens with
+      # the same pair LiveKit accepts.
       LIVEKIT_CONFIG: |
         port: 7880
         rtc:
@@ -51,8 +52,26 @@ services:
       dockerfile: Dockerfile
     ports:
       - "8999:8999"
-    env_file:
-      - .env
+    # Values resolve from the shell env injected by `make compose-up`
+    # (infisical). Only the two service-host values are pinned here because
+    # the dev environment stores host-style 127.0.0.1 addresses.
+    environment:
+      DATABASE_URL: postgres://cinevibe:cinevibe@postgres:5432/cinevibe?sslmode=disable
+      REDIS_ADDR: redis:6379
+      BACKEND_PORT: ${BACKEND_PORT:-8999}
+      ENV: ${ENV:-development}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_DB: ${REDIS_DB:-0}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-24h}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      GOOGLE_REDIRECT_URL: ${GOOGLE_REDIRECT_URL:-http://localhost:8999/api/auth/google/callback}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      TMDB_API_KEY: ${TMDB_API_KEY}
+      TMDB_API_URL: ${TMDB_API_URL:-https://api.themoviedb.org/3}
     depends_on:
       postgres:
         condition: service_healthy
