@@ -24,6 +24,7 @@ Voice-based social club for cinephiles — real-time audio discussions about fil
 │   └── app/             # routes, components, lib
 ├── docs/                # storage layout (mermaid)
 ├── docker-compose.yml   # redis, livekit, backend, frontend
+├── docker-compose.e2e.yml # isolated test stack (ports 8998, 6380, 8081)
 ├── Makefile             # dev / dev-frontend / dev-backend
 └── .env.example         # all config in one place
 ```
@@ -95,6 +96,18 @@ Movie search is proxied through the backend. Set `TMDB_API_KEY` in the Infisical
 | `make dev-backend` | `cd backend && infisical run --env=dev -- go run cmd/server/main.go` |
 | `make infra-up` | `docker compose up -d redis livekit` (env via infisical) |
 | `make compose-up` | Full stack in Docker (env via infisical) |
+| `make test-integration` | In-process tests against Redis on :6380, stubbed Google and TMDB |
+| `make test-e2e` | Build the e2e stack, run the containerized tests, tear it down |
+
+## Tests
+
+Both suites are isolated from the dev stack. They use their own project, ports, and a stub service for Google and TMDB, so nothing touches your data or the network.
+
+`make test-integration` starts Redis from `docker-compose.e2e.yml` on port 6380 and runs `go test -tags=integration ./integration`. The router runs in-process with stub OAuth and TMDB servers, and the tests cover login, the room lifecycle and its join gates, WebSocket roles, and movie search.
+
+`make test-e2e` builds the backend image and brings up the full stack from `docker-compose.e2e.yml` under the `cinevibe-e2e` project. Tests hit the real HTTP and WebSocket surface on port 8998, then the stack is torn down with its volumes.
+
+`backend/scripts/api_contract.sh --diff` still pins the HTTP surface of the dev stack against its committed baseline.
 
 ## Tech Stack
 

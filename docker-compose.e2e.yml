@@ -1,0 +1,56 @@
+name: cinevibe-e2e
+
+services:
+  redis:
+    image: redis:8.6-alpine
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  stub:
+    build:
+      context: backend
+      dockerfile: test/stub/Dockerfile
+    ports:
+      - "8081:8081"
+
+  backend:
+    build:
+      context: backend
+      dockerfile: Dockerfile
+    ports:
+      - "8998:8999"
+    environment:
+      BACKEND_PORT: "8999"
+      ENV: test
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ""
+      REDIS_DB: "0"
+      JWT_SECRET: e2e-secret
+      JWT_ACCESS_TTL: 1h
+      LIVEKIT_API_KEY: devkey
+      LIVEKIT_API_SECRET: devsecret_devsecret_devsecret_devsecret
+      GOOGLE_CLIENT_ID: e2e-client
+      GOOGLE_CLIENT_SECRET: e2e-secret
+      GOOGLE_REDIRECT_URL: http://localhost:8998/api/auth/google/callback
+      GOOGLE_AUTH_URL: http://localhost:8081/google/auth
+      GOOGLE_TOKEN_URL: http://stub:8081/google/token
+      GOOGLE_USERINFO_URL: http://stub:8081/google/userinfo
+      FRONTEND_URL: http://localhost:3000
+      TMDB_API_KEY: e2e-tmdb-key
+      TMDB_API_URL: http://stub:8081/tmdb
+    depends_on:
+      redis:
+        condition: service_healthy
+      stub:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8999/api/health || exit 1"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+      start_period: 5s

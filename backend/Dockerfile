@@ -10,6 +10,5 @@ FROM alpine:3.21
 RUN apk add --no-cache ca-certificates
 WORKDIR /app
 COPY --from=builder /api /api
-COPY --from=builder /app/internal/store/postgres/migrations /app/internal/store/postgres/migrations
 EXPOSE 8999
 CMD ["/api"]
