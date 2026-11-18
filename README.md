@@ -105,11 +105,9 @@ Movie search is proxied through the backend. Set `TMDB_API_KEY` in the Infisical
 
 Both suites are isolated from the dev stack. They use their own project, ports, and a stub service for Google and TMDB, so nothing touches your data or the network.
 
-`make test-integration` starts Redis from `docker-compose.e2e.yml` on port 6380 and runs `go test -tags=integration ./integration`. The router runs in-process with stub OAuth and TMDB servers, and the tests cover login, the room lifecycle and its join gates, WebSocket roles, and movie search.
+`make test-integration` starts Redis from `docker-compose.e2e.yml` on port 6380 and runs `go test -tags=integration ./integration`. The router runs in-process with stub OAuth and TMDB servers, and the tests cover login, the room lifecycle and its join gates, WebSocket roles, and movie search. They also pin the HTTP boundary: CORS headers and the disallowed-origin 403, the exact 404 text, the trailing-slash redirect, and the 401 shape.
 
 `make test-e2e` builds the backend image and brings up the full stack from `docker-compose.e2e.yml` under the `cinevibe-e2e` project. Tests hit the real HTTP and WebSocket surface on port 8998, then the stack is torn down with its volumes.
-
-`backend/scripts/api_contract.sh --diff` still pins the HTTP surface of the dev stack against its committed baseline.
 
 ## Tech Stack
 

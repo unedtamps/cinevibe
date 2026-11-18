@@ -136,6 +136,11 @@ func newTestEnv(t *testing.T) *testEnv {
 }
 
 func (e *testEnv) request(method, path, token string, body any) (int, []byte) {
+	status, _, data := e.requestFull(method, path, token, body, nil)
+	return status, data
+}
+
+func (e *testEnv) requestFull(method, path, token string, body any, headers map[string]string) (int, http.Header, []byte) {
 	e.t.Helper()
 
 	var reader io.Reader
@@ -155,6 +160,9 @@ func (e *testEnv) request(method, path, token string, body any) (int, []byte) {
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
+	for key, value := range headers {
+		req.Header.Set(key, value)
+	}
 
 	res, err := e.client.Do(req)
 	if err != nil {
@@ -166,7 +174,7 @@ func (e *testEnv) request(method, path, token string, body any) (int, []byte) {
 	if err != nil {
 		e.t.Fatalf("read body: %v", err)
 	}
-	return res.StatusCode, data
+	return res.StatusCode, res.Header, data
 }
 
 func (e *testEnv) getLocation(method, rawURL string) string {
