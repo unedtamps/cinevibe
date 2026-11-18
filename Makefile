@@ -2,7 +2,7 @@ dev:
 	make -j2 dev-frontend dev-backend
 
 dev-frontend:
-	direnv allow && cd frontend && npm run dev
+	cd frontend && infisical run --env=dev -- npm run dev
 
 dev-backend:
-	direnv allow  && cd backend && go run cmd/server/main.go
+	cd backend && infisical run --env=dev -- go run cmd/server/main.go
