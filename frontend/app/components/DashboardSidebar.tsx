@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  Film,
   Home,
   TrendingUp,
   User,
@@ -9,6 +8,7 @@ import {
   Clapperboard,
 } from "lucide-react";
 import { Badge } from "./ui/badge";
+import { BrandMark } from "./BrandMark";
 import {
   Sidebar,
   SidebarContent,
@@ -82,9 +82,7 @@ export function DashboardSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <a href="/dashboard">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <Film className="size-4" />
-                </div>
+                <BrandMark className="size-8 text-primary" />
                 <div className="flex flex-col gap-0.5 leading-none">
                   <span className="font-semibold tracking-tight">
                     Cinevibe

@@ -97,6 +97,14 @@
   line-height: 1;
 }
 
+.wordmarkMark {
+  width: 1em;
+  height: 1em;
+  flex: none;
+  align-self: center;
+  color: var(--primary);
+}
+
 .signalDot {
   display: inline-block;
   width: 6px;

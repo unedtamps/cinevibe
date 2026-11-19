@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { BrandMark } from "./BrandMark";
 import styles from "./LandingScreen.module.css";
 
 type Room = {
@@ -103,6 +104,7 @@ export function LandingScreen() {
       <header className={styles.header}>
         <div className={`${styles.wrap} ${styles.headerInner}`}>
           <Link className={styles.wordmark} to="/" aria-label="Cinevibe home">
+            <BrandMark className={styles.wordmarkMark} />
             Cinevibe
             <span className={styles.signalDot} aria-hidden="true" />
           </Link>
@@ -334,6 +336,7 @@ export function LandingScreen() {
                 to="/"
                 aria-label="Cinevibe home"
               >
+                <BrandMark className={styles.wordmarkMark} />
                 Cinevibe
                 <span className={styles.signalDot} aria-hidden="true" />
               </Link>

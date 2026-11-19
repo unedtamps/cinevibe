@@ -1,7 +1,8 @@
 import { motion } from "motion/react";
-import { Chrome } from "lucide-react";
+import { ArrowLeft, Chrome } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useEffect } from "react";
+import { BrandMark } from "./BrandMark";
 import { useAuth } from "../lib/auth-context";
 import { Button } from "./ui/button";
 
@@ -46,12 +47,13 @@ export function LoginScreen() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.2 }}
-        className="absolute top-6 left-6 z-10"
+        className="absolute top-6 left-6 z-20"
       >
         <Link
           to="/"
-          className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card/80 px-3 py-1.5 text-sm text-muted-foreground shadow-sm backdrop-blur transition-colors hover:bg-card hover:text-foreground"
         >
+          <ArrowLeft className="size-4" />
           Back
         </Link>
       </motion.div>
@@ -63,8 +65,9 @@ export function LoginScreen() {
           transition={{ type: "spring", bounce: 0, duration: 0.5 }}
           className="w-full max-w-sm rounded-2xl border bg-card p-8 text-center shadow-[0_12px_48px_-16px_rgba(0,0,0,0.12)]"
         >
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Sign in to Cinevibe
+          <h1 className="flex items-center justify-center gap-2 text-2xl font-semibold tracking-tight text-foreground">
+            <BrandMark className="size-6 shrink-0 text-primary" />
+            <span>Sign in to Cinevibe</span>
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Pick tonight&apos;s film and listen in.
