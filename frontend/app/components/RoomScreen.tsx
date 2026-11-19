@@ -669,25 +669,41 @@ export function RoomScreen() {
                 No messages yet. Say hi to the room.
               </p>
             ) : (
-              messages.map((m) => (
-                <div key={m.id}>
-                  <div className="flex items-baseline gap-2">
-                    <span
-                      className={`text-xs font-medium truncate ${
-                        m.user_id === user?.id ? "text-primary" : "text-foreground"
+              messages.map((m) => {
+                const mine = m.user_id === user?.id;
+                return (
+                  <div
+                    key={m.id}
+                    className={`flex flex-col ${mine ? "items-end" : "items-start"}`}
+                  >
+                    {!mine && (
+                      <span className="text-xs font-medium text-muted-foreground px-1 mb-0.5 truncate max-w-[85%]">
+                        {m.display_name || "Someone"}
+                      </span>
+                    )}
+                    <div
+                      className={`max-w-[85%] rounded-2xl px-3 py-2 ${
+                        mine
+                          ? "bg-primary text-primary-foreground rounded-br-md"
+                          : "bg-muted text-foreground rounded-bl-md"
                       }`}
                     >
-                      {m.display_name || "Someone"}
-                    </span>
-                    <span className="text-[10px] text-muted-foreground shrink-0">
-                      {formatChatTime(m.sent_at)}
-                    </span>
+                      <p className="text-sm whitespace-pre-wrap break-words">
+                        {m.content}
+                      </p>
+                      <p
+                        className={`text-[10px] text-right mt-0.5 ${
+                          mine
+                            ? "text-primary-foreground/80"
+                            : "text-muted-foreground"
+                        }`}
+                      >
+                        {formatChatTime(m.sent_at)}
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-sm text-foreground mt-0.5 break-words whitespace-pre-wrap">
-                    {m.content}
-                  </p>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
 
