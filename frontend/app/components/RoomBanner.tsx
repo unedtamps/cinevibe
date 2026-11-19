@@ -2,11 +2,21 @@ import { ArrowRight, X } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "./ui/button";
 import { useRoomPresence } from "../lib/room-presence";
+import { api } from "../lib/api";
+import { leavePersistentRoom } from "../lib/livekit";
 
 export function RoomBanner() {
   const { activeRoom, leaveRoom } = useRoomPresence();
 
   if (!activeRoom) return null;
+
+  const handleLeave = async () => {
+    try {
+      await api.leaveRoom(activeRoom.roomId);
+    } catch {}
+    leavePersistentRoom();
+    leaveRoom();
+  };
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-border/60 bg-card/80 backdrop-blur-2xl">
@@ -48,7 +58,8 @@ export function RoomBanner() {
             variant="ghost"
             size="icon"
             className="size-8 text-muted-foreground hover:text-destructive"
-            onClick={leaveRoom}
+            onClick={handleLeave}
+            title="Leave room"
           >
             <X className="size-4" />
           </Button>

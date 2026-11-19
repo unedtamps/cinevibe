@@ -303,6 +303,25 @@ func (h *Hub) broadcastParticipantJoined(c *Client) {
 	})
 }
 
+// DisconnectUser closes every socket the user has in the room and reports
+// whether any were connected. Joining another room evicts the old room's
+// sockets, so a stale tab cannot keep talking into a room it already left.
+func (h *Hub) DisconnectUser(roomID, userID string) bool {
+	h.RLock()
+	var clients []*Client
+	for client := range h.Rooms[roomID] {
+		if client.UserID == userID {
+			clients = append(clients, client)
+		}
+	}
+	h.RUnlock()
+
+	for _, client := range clients {
+		h.Unregister <- client
+	}
+	return len(clients) > 0
+}
+
 func (h *Hub) broadcastParticipantLeft(c *Client) {
 	roomUID, userUID := parseUUIDs(c)
 	ctx := context.Background()

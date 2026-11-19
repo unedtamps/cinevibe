@@ -69,6 +69,61 @@ func (s *PresenceStore) RemoveParticipant(ctx context.Context, roomID, userID uu
 	return tx.Commit(ctx)
 }
 
+// EvictFromOtherRooms removes the user from every room except keepRoomID and
+// reports which rooms they were removed from. Joining a room calls this first,
+// so a user is only ever present in one room no matter how many tabs or stale
+// sockets they left behind.
+func (s *PresenceStore) EvictFromOtherRooms(ctx context.Context, userID, keepRoomID uuid.UUID) ([]uuid.UUID, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
+	rows, err := tx.Query(ctx,
+		`DELETE FROM room_participants
+		 WHERE user_id = $1 AND room_id <> $2
+		 RETURNING room_id`,
+		userID, keepRoomID,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	var roomIDs []uuid.UUID
+	for rows.Next() {
+		var roomID uuid.UUID
+		if err := rows.Scan(&roomID); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		roomIDs = append(roomIDs, roomID)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	rows.Close()
+
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM room_speakers WHERE user_id = $1 AND room_id <> $2`,
+		userID, keepRoomID,
+	); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM room_hand_raises WHERE user_id = $1 AND room_id <> $2`,
+		userID, keepRoomID,
+	); err != nil {
+		return nil, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return roomIDs, nil
+}
+
 func (s *PresenceStore) GetParticipants(ctx context.Context, roomID uuid.UUID) ([]RoomParticipant, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT user_id, role, joined_at FROM room_participants

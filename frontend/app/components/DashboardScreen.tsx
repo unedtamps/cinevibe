@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Search, SlidersHorizontal, Plus, Film, Lock } from "lucide-react";
+import { Search, SlidersHorizontal, Plus, Film, Lock, DoorOpen } from "lucide-react";
 import { useNavigate } from "react-router";
 import { RoomCard } from "./RoomCard";
 import { CreateRoomModal } from "./CreateRoomModal";
@@ -8,6 +8,7 @@ import { DashboardSidebar } from "./DashboardSidebar";
 import { api, Room } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { useRoomPresence } from "../lib/room-presence";
+import { leavePersistentRoom } from "../lib/livekit";
 import { RoomBanner } from "./RoomBanner";
 import { Skeleton } from "./ui/skeleton";
 import {
@@ -46,7 +47,7 @@ function RoomCardSkeleton() {
 export function DashboardScreen() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { isInRoom, activeRoom } = useRoomPresence();
+  const { isInRoom, activeRoom, leaveRoom } = useRoomPresence();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -127,18 +128,26 @@ export function DashboardScreen() {
 
   const handlePreviewRoomClick = (room: Room) => {
     setShowSearchPreview(false);
-    if (isInRoom && activeRoom) {
-      navigate(`/room?id=${activeRoom.roomId}`);
+    if (isInRoom && activeRoom && activeRoom.roomId === room.id) {
+      navigate(`/room?id=${room.id}`);
       return;
     }
     setSelectedRoomToJoin(room);
     setShowJoinConfirm(true);
   };
 
-  const confirmJoinRoom = () => {
-    if (selectedRoomToJoin && !selectedRoomToJoin.is_locked) {
-      navigate(`/room?id=${selectedRoomToJoin.id}`);
+  const confirmJoinRoom = async () => {
+    if (!selectedRoomToJoin || selectedRoomToJoin.is_locked) return;
+
+    if (isInRoom && activeRoom && activeRoom.roomId !== selectedRoomToJoin.id) {
+      try {
+        await api.leaveRoom(activeRoom.roomId);
+      } catch {}
+      leavePersistentRoom();
+      leaveRoom();
     }
+
+    navigate(`/room?id=${selectedRoomToJoin.id}`);
   };
 
   const handleCreateRoom = (room: Room) => {
@@ -146,8 +155,8 @@ export function DashboardScreen() {
   };
 
   const handleRoomClick = (room: Room) => {
-    if (isInRoom && activeRoom) {
-      navigate(`/room?id=${activeRoom.roomId}`);
+    if (isInRoom && activeRoom && activeRoom.roomId === room.id) {
+      navigate(`/room?id=${room.id}`);
       return;
     }
     setSelectedRoomToJoin(room);
@@ -162,6 +171,10 @@ export function DashboardScreen() {
     searchQuery.trim() && searchResults.length > 0
       ? searchResults
       : filteredByCategory(activeCategory);
+
+  const switchingRooms =
+    !!isInRoom && !!activeRoom && !!selectedRoomToJoin &&
+    activeRoom.roomId !== selectedRoomToJoin.id;
 
   return (
     <SidebarProvider>
@@ -402,7 +415,9 @@ export function DashboardScreen() {
                 <AlertDialogDescription>
                   {selectedRoomToJoin?.is_locked
                     ? "This room is locked. The host has to unlock it before anyone can join."
-                    : "Join this live discussion? You will enter as a listener and can raise your hand to speak."}
+                    : switchingRooms
+                      ? `Leave “${activeRoom?.title ?? "your current room"}” and join this room instead?`
+                      : "Join this live discussion? You will enter as a listener and can raise your hand to speak."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
 
@@ -423,6 +438,13 @@ export function DashboardScreen() {
                 </div>
               )}
 
+              {switchingRooms && !selectedRoomToJoin?.is_locked && (
+                <div className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+                  <DoorOpen className="size-3.5 shrink-0" />
+                  <span>You&apos;ll leave &ldquo;{activeRoom?.title}&rdquo; first.</span>
+                </div>
+              )}
+
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction
@@ -434,7 +456,11 @@ export function DashboardScreen() {
                       : undefined
                   }
                 >
-                  {selectedRoomToJoin?.is_locked ? "Room Locked" : "Join Room"}
+                  {selectedRoomToJoin?.is_locked
+                    ? "Room Locked"
+                    : switchingRooms
+                      ? "Leave & Join"
+                      : "Join Room"}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

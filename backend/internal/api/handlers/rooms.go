@@ -17,9 +17,11 @@ import (
 	"github.com/nedo/cine-vibe-backend/pkg/httpx"
 )
 
-// RoomBroadcaster pushes events to the websocket clients of a room.
-type RoomBroadcaster interface {
+// RoomEvents pushes events to the websocket clients of a room and can evict a
+// user's sockets when they move to another room.
+type RoomEvents interface {
 	BroadcastRoom(roomID, excludeUserID string, message any)
+	DisconnectUser(roomID, userID string) bool
 }
 
 type RoomHandler struct {
@@ -28,10 +30,10 @@ type RoomHandler struct {
 	chat   *redis.ChatStore
 	lk     *webrtc.LiveKitService
 	closer *rooms.Closer
-	events RoomBroadcaster
+	events RoomEvents
 }
 
-func NewRoomHandler(cfg *config.Config, pg *postgres.Store, chat *redis.ChatStore, lk *webrtc.LiveKitService, closer *rooms.Closer, events RoomBroadcaster) *RoomHandler {
+func NewRoomHandler(cfg *config.Config, pg *postgres.Store, chat *redis.ChatStore, lk *webrtc.LiveKitService, closer *rooms.Closer, events RoomEvents) *RoomHandler {
 	return &RoomHandler{cfg: cfg, pg: pg, chat: chat, lk: lk, closer: closer, events: events}
 }
 
@@ -152,6 +154,31 @@ func (h *RoomHandler) Join(w http.ResponseWriter, r *http.Request) {
 	if room.IsLocked {
 		httpx.WriteJSON(w, http.StatusForbidden, models.ErrorResponse{Error: "room_locked"})
 		return
+	}
+
+	// One room per user: joining here means leaving every other room first.
+	// This runs after the checks above, so a failed join never costs the user
+	// the room they are already in.
+	if oldRooms, err := h.pg.Presence.EvictFromOtherRooms(r.Context(), user.ID, id); err == nil {
+		for _, oldRoom := range oldRooms {
+			kicked := h.events.DisconnectUser(oldRoom.String(), user.ID.String())
+			if !kicked {
+				h.events.BroadcastRoom(oldRoom.String(), user.ID.String(),
+					map[string]any{"type": "participant_left", "user_id": user.ID.String()})
+			}
+
+			count, countErr := h.pg.Presence.GetParticipantCount(r.Context(), oldRoom)
+			if countErr != nil {
+				continue
+			}
+			if count == 0 {
+				_, _ = h.closer.Close(r.Context(), oldRoom)
+				continue
+			}
+			if old, err := h.pg.Rooms.FindByID(r.Context(), oldRoom); err == nil && old.CreatorID == user.ID {
+				h.events.BroadcastRoom(oldRoom.String(), user.ID.String(), rooms.MasterLeftEvent())
+			}
+		}
 	}
 
 	role := "listener"

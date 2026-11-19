@@ -118,12 +118,20 @@ func TestWebSocketRoles(t *testing.T) {
 		t.Fatalf("my rooms for new master = %d, body: %s", status, body)
 	}
 	var mine struct {
-		Total int `json:"total"`
+		Rooms []struct {
+			ID string `json:"id"`
+		} `json:"rooms"`
 	}
 	if err := json.Unmarshal(body, &mine); err != nil {
 		t.Fatalf("decode my rooms: %v", err)
 	}
-	if mine.Total != 1 {
-		t.Errorf("new master my rooms total = %d, want 1", mine.Total)
+	found := false
+	for _, r := range mine.Rooms {
+		if r.ID == room.ID {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("new master my rooms = %+v, want room %s", mine.Rooms, room.ID)
 	}
 }

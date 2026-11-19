@@ -6,11 +6,29 @@ const LIVEKIT_URL =
 
 let keepAlive = false;
 let persistentRoom: Room | null = null;
+let persistentRoomId: string | null = null;
 let persistentIsMuted = true;
 let persistentSpeakers: Set<string> = new Set();
 
 export function setKeepAlive(v: boolean) {
   keepAlive = v;
+}
+
+// Ends the kept-alive audio connection. Used when leaving from the dashboard
+// banner and when switching to another room.
+export function leavePersistentRoom() {
+  keepAlive = false;
+  persistentIsMuted = true;
+  persistentSpeakers = new Set();
+  persistentRoomId = null;
+
+  if (!persistentRoom) return;
+
+  const room = persistentRoom;
+  persistentRoom = null;
+  if (room.state !== "disconnected") {
+    room.disconnect().catch(() => {});
+  }
 }
 
 export function getPersistentIsMuted() {
@@ -42,14 +60,19 @@ export function useLiveKit(roomId: string, token: string | null): UseLiveKitRetu
     keepAlive = false;
 
     if (persistentRoom && persistentRoom.state === "connected") {
-      roomRef.current = persistentRoom;
-      setIsMuted(persistentIsMuted);
-      return () => {
-        roomRef.current = null;
-        if (keepAlive) {
-          keepAlive = false;
-        }
-      };
+      if (persistentRoomId === roomId) {
+        roomRef.current = persistentRoom;
+        setIsMuted(persistentIsMuted);
+        return () => {
+          roomRef.current = null;
+          if (keepAlive) {
+            keepAlive = false;
+          }
+        };
+      }
+      // The kept-alive connection belongs to another room; drop it before
+      // connecting to this one.
+      leavePersistentRoom();
     }
 
     const room = new Room({
@@ -119,6 +142,7 @@ export function useLiveKit(roomId: string, token: string | null): UseLiveKitRetu
 
     roomRef.current = room;
     persistentRoom = room;
+    persistentRoomId = roomId;
 
     return () => {
       roomRef.current = null;
@@ -126,6 +150,7 @@ export function useLiveKit(roomId: string, token: string | null): UseLiveKitRetu
         keepAlive = false;
       } else {
         persistentRoom = null;
+        persistentRoomId = null;
         persistentIsMuted = true;
         persistentSpeakers = new Set();
         if (room.state !== "disconnected") {

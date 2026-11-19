@@ -45,6 +45,12 @@ func (h *WSHandler) BroadcastRoom(roomID, excludeUserID string, message any) {
 	}
 }
 
+// DisconnectUser closes the user's sockets in a room. Joining another room
+// calls it to evict the user from wherever they were.
+func (h *WSHandler) DisconnectUser(roomID, userID string) bool {
+	return h.hub.DisconnectUser(roomID, userID)
+}
+
 func (h *WSHandler) HandleRoom(w http.ResponseWriter, r *http.Request) {
 	user := middleware.UserFrom(r)
 
