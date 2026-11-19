@@ -1,6 +1,4 @@
-"use client";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8999";
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8999";
 
 function getToken(): string | null {
   if (typeof window === "undefined") return null;

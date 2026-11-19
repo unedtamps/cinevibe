@@ -1,5 +1,3 @@
-"use client";
-
 import { MotionConfig } from "motion/react";
 import { AuthProvider } from "../lib/auth-context";
 import { RoomPresenceProvider } from "../lib/room-presence";

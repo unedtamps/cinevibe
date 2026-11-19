@@ -1,9 +1,7 @@
-"use client";
-
 import { useState, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Search, SlidersHorizontal, Plus, Film } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "react-router";
 import { RoomCard } from "./RoomCard";
 import { CreateRoomModal } from "./CreateRoomModal";
 import { DashboardSidebar } from "./DashboardSidebar";
@@ -46,7 +44,7 @@ function RoomCardSkeleton() {
 }
 
 export function DashboardScreen() {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { isInRoom, activeRoom } = useRoomPresence();
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -130,7 +128,7 @@ export function DashboardScreen() {
   const handlePreviewRoomClick = (room: Room) => {
     setShowSearchPreview(false);
     if (isInRoom && activeRoom) {
-      router.push(`/room?id=${activeRoom.roomId}`);
+      navigate(`/room?id=${activeRoom.roomId}`);
       return;
     }
     setSelectedRoomToJoin(room);
@@ -139,17 +137,17 @@ export function DashboardScreen() {
 
   const confirmJoinRoom = () => {
     if (selectedRoomToJoin) {
-      router.push(`/room?id=${selectedRoomToJoin.id}`);
+      navigate(`/room?id=${selectedRoomToJoin.id}`);
     }
   };
 
   const handleCreateRoom = (room: Room) => {
-    router.push(`/room?id=${room.id}&is_master=true`);
+    navigate(`/room?id=${room.id}&is_master=true`);
   };
 
   const handleRoomClick = (room: Room) => {
     if (isInRoom && activeRoom) {
-      router.push(`/room?id=${activeRoom.roomId}`);
+      navigate(`/room?id=${activeRoom.roomId}`);
       return;
     }
     setSelectedRoomToJoin(room);

@@ -1,7 +1,5 @@
-"use client";
-
 import { ArrowRight, X } from "lucide-react";
-import Link from "next/link";
+import { Link } from "react-router";
 import { Button } from "./ui/button";
 import { useRoomPresence } from "../lib/room-presence";
 
@@ -40,7 +38,7 @@ export function RoomBanner() {
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0">
-          <Link href={`/room?id=${activeRoom.roomId}`}>
+          <Link to={`/room?id=${activeRoom.roomId}`}>
             <Button variant="accent" size="sm" className="gap-1.5">
               <ArrowRight className="size-3.5" />
               <span className="hidden sm:inline">Open</span>

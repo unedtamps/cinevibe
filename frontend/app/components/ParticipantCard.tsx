@@ -1,5 +1,3 @@
-"use client";
-
 import { motion } from "motion/react";
 import { Mic, MicOff, Hand, Crown, Megaphone } from "lucide-react";
 import { Button } from "./ui/button";

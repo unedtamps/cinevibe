@@ -1,23 +1,20 @@
-"use client";
-
 import { motion } from "motion/react";
 import { Chrome } from "lucide-react";
-import Link from "next/link";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "../lib/auth-context";
 import { Button } from "./ui/button";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8999";
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8999";
 
 export function LoginScreen() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { login, isAuthenticated } = useAuth();
 
   useEffect(() => {
     if (isAuthenticated) {
-      router.push("/dashboard");
+      navigate("/dashboard");
       return;
     }
 
@@ -29,13 +26,13 @@ export function LoginScreen() {
         .then((r) => r.json())
         .then((data) => {
           login(token, data.user);
-          router.push("/dashboard");
+          navigate("/dashboard");
         })
         .catch(() => {
-          router.push("/login");
+          navigate("/login");
         });
     }
-  }, [searchParams, router, login, isAuthenticated]);
+  }, [searchParams, navigate, login, isAuthenticated]);
 
   const handleGoogleLogin = () => {
     window.location.href = `${API_BASE}/api/auth/google`;
@@ -52,7 +49,7 @@ export function LoginScreen() {
         className="absolute top-6 left-6 z-10"
       >
         <Link
-          href="/"
+          to="/"
           className="text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
           Back

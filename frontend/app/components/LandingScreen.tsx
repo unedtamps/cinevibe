@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from "react";
-import Link from "next/link";
+import { Link } from "react-router";
 import styles from "./LandingScreen.module.css";
 
 type Room = {
@@ -104,14 +102,14 @@ export function LandingScreen() {
     <div className={styles.page}>
       <header className={styles.header}>
         <div className={`${styles.wrap} ${styles.headerInner}`}>
-          <Link className={styles.wordmark} href="/" aria-label="Cinevibe home">
+          <Link className={styles.wordmark} to="/" aria-label="Cinevibe home">
             Cinevibe
             <span className={styles.signalDot} aria-hidden="true" />
           </Link>
           <nav className={styles.nav} aria-label="Main">
             <a href="#programme">Tonight</a>
             <a href="#how">How it works</a>
-            <Link className={styles.navSignin} href="/login">
+            <Link className={styles.navSignin} to="/login">
               Sign in
             </Link>
           </nav>
@@ -137,7 +135,7 @@ export function LandingScreen() {
                   film, listen in, and speak when the master gives you the mic.
                 </p>
                 <div className={styles.heroActions}>
-                  <Link className={styles.button} href="/login">
+                  <Link className={styles.button} to="/login">
                     Enter tonight&apos;s rooms
                   </Link>
                   <a className={styles.textLink} href="#how">
@@ -214,7 +212,7 @@ export function LandingScreen() {
                     </div>
                     <div className={styles.screenFoot}>
                       <p>Listen first. Raise a hand for the mic.</p>
-                      <Link href="/login">Open this room</Link>
+                      <Link to="/login">Open this room</Link>
                     </div>
                   </div>
                 </div>
@@ -320,7 +318,7 @@ export function LandingScreen() {
               Bring your film club. Sign in with Google, pick a film, and listen
               first.
             </p>
-            <Link className={styles.button} href="/login">
+            <Link className={styles.button} to="/login">
               Join a room
             </Link>
           </div>
@@ -333,7 +331,7 @@ export function LandingScreen() {
             <div>
               <Link
                 className={`${styles.wordmark} ${styles.wordmarkFooter}`}
-                href="/"
+                to="/"
                 aria-label="Cinevibe home"
               >
                 Cinevibe
@@ -344,7 +342,7 @@ export function LandingScreen() {
             <nav className={styles.footerNav} aria-label="Footer">
               <a href="#programme">Tonight</a>
               <a href="#how">How it works</a>
-              <Link href="/login">Sign in</Link>
+              <Link to="/login">Sign in</Link>
             </nav>
           </div>
           <div className={styles.footerBottom}>

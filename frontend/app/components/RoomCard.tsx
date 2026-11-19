@@ -1,5 +1,3 @@
-"use client";
-
 import { motion } from "motion/react";
 import { Film, Users } from "lucide-react";
 import { Badge } from "./ui/badge";

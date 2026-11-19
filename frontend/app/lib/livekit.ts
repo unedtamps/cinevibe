@@ -1,10 +1,8 @@
-"use client";
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track } from "livekit-client";
 
 const LIVEKIT_URL =
-  process.env.NEXT_PUBLIC_LIVEKIT_URL || "ws://localhost:7880";
+  import.meta.env.VITE_LIVEKIT_URL || "ws://localhost:7880";
 
 let keepAlive = false;
 let persistentRoom: Room | null = null;

@@ -1,12 +1,9 @@
-"use client";
-
 import { useState, useEffect, useRef } from "react";
 import {
   ArrowLeft, Mic, MicOff, Hand, Users,
   Lock, Unlock, DoorOpen, Crown, MessageSquare, Send, X,
 } from "lucide-react";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { ParticipantCard } from "./ParticipantCard";
 import { api, Room, Participant, ChatMessage, tmdbPoster } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
@@ -25,7 +22,7 @@ import {
   AlertDialogTitle,
 } from "./ui/alert-dialog";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8999";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8999";
 const WS_BASE = API_URL.replace(/^http/, "ws");
 
 type ConfirmType =
@@ -36,8 +33,8 @@ type ConfirmType =
   | null;
 
 export function RoomScreen() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user, token } = useAuth();
   const { enterRoom, leaveRoom: leavePresence } = useRoomPresence();
 
@@ -166,7 +163,7 @@ export function RoomScreen() {
         }
         break;
       case "room_closed":
-        router.push("/dashboard");
+        navigate("/dashboard");
         break;
       case "chat": {
         const chat = (msg as { message?: ChatMessage }).message;
@@ -307,12 +304,12 @@ export function RoomScreen() {
       await api.closeRoom(roomId);
     } catch {}
     leavePresence();
-    router.push("/dashboard");
+    navigate("/dashboard");
   };
 
   const handleGoBack = () => {
     setKeepAlive(true);
-    router.push("/dashboard");
+    navigate("/dashboard");
   };
 
   const handleLeave = async () => {
@@ -321,7 +318,7 @@ export function RoomScreen() {
     } catch {}
     wsRef.current?.close();
     leavePresence();
-    router.push("/dashboard");
+    navigate("/dashboard");
   };
 
   const toggleMyMic = () => {
@@ -388,7 +385,7 @@ export function RoomScreen() {
       <div className="flex flex-col items-center justify-center h-full bg-background gap-4">
         <p className="text-destructive">{error}</p>
         <Link
-          href="/dashboard"
+          to="/dashboard"
           className="px-4 py-2 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 transition-colors text-sm"
         >
           Back to Dashboard

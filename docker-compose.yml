@@ -89,12 +89,10 @@ services:
       context: frontend
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
-        NEXT_PUBLIC_LIVEKIT_URL: ${NEXT_PUBLIC_LIVEKIT_URL}
+        VITE_API_URL: ${VITE_API_URL}
+        VITE_LIVEKIT_URL: ${VITE_LIVEKIT_URL}
     ports:
       - "3000:3000"
-    environment:
-      NODE_ENV: production
     depends_on:
       backend:
         condition: service_healthy

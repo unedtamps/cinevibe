@@ -99,7 +99,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
@@ -152,7 +152,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            NEXT_PUBLIC_API_URL=${{ secrets.NEXT_PUBLIC_API_URL }}
-            NEXT_PUBLIC_LIVEKIT_URL=${{ secrets.NEXT_PUBLIC_LIVEKIT_URL }}
+            VITE_API_URL=${{ secrets.VITE_API_URL || secrets.NEXT_PUBLIC_API_URL }}
+            VITE_LIVEKIT_URL=${{ secrets.VITE_LIVEKIT_URL || secrets.NEXT_PUBLIC_LIVEKIT_URL }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

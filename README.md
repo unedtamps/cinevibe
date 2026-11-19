@@ -1,13 +1,8 @@
 # Cinevibe
 
-Voice-based social club for cinephiles — real-time audio discussions about films.
-
-[![build](https://github.com/unedtamps/cinevibe/actions/workflows/build.yaml/badge.svg)](https://github.com/unedtamps/cinevibe/actions/workflows/build.yaml)
-=======
-
 [![build](https://img.shields.io/github/actions/workflow/status/unedtamps/cinevibe/build.yaml?branch=master&label=build)](../../actions/workflows/build.yaml)
 [![Go](https://img.shields.io/badge/Go-1.24-00ADD8?logo=go)](backend/go.mod)
-[![Node](https://img.shields.io/badge/Node-20-339933?logo=node.js)](frontend/package.json)
+[![Node](https://img.shields.io/badge/Node-22-339933?logo=node.js)](frontend/package.json)
 [![Docker Hub backend](https://img.shields.io/docker/pulls/unedotamps/cinevibe-backend?logo=docker&label=backend)](https://hub.docker.com/r/unedotamps/cinevibe-backend)
 [![Docker Hub frontend](https://img.shields.io/docker/pulls/unedotamps/cinevibe-frontend?logo=docker&label=frontend)](https://hub.docker.com/r/unedotamps/cinevibe-frontend)
 
@@ -15,7 +10,7 @@ Cinevibe is a voice-based social club for cinephiles. Each room is a live audio 
 
 ## Run the app
 
-You need Go 1.24+, Node.js 20+, Docker, and the [Infisical CLI](https://infisical.com/docs/cli/overview) logged in to the project's `dev` environment.
+You need Go 1.24+, Node.js 22+, Docker, and the [Infisical CLI](https://infisical.com/docs/cli/overview) logged in to the project's `dev` environment.
 
 ```bash
 make infra-up        # start Postgres, Redis, and LiveKit
@@ -40,14 +35,14 @@ psql postgres://cinevibe:cinevibe@localhost:5432/cinevibe
 
 Every variable lives in the Infisical `dev` environment. `.env.example` documents the full list.
 
-| Variables                                                         | What they do                                                                                                                                                                 |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` | Google sign-in                                                                                                                                                               |
-| `DATABASE_URL`                                                    | Postgres DSN. Migrations run at startup.                                                                                                                                     |
-| `REDIS_ADDR`, `REDIS_PASSWORD`                                    | Chat history store. History is deleted when the room closes; a 24-hour expiry sweeps abandoned rooms.                                                                        |
-| `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`                           | LiveKit credentials. The compose service and the backend read the same pair, so the tokens the backend mints are always accepted. The secret must be at least 32 characters. |
-| `NEXT_PUBLIC_LIVEKIT_URL`                                         | `ws://localhost:7880` locally. Set it to the `wss://` URL of [LiveKit Cloud](https://livekit.io) in production.                                                              |
-| `TMDB_API_KEY`                                                    | Movie search. Used by the backend proxy only, never sent to the browser.                                                                                                     |
+| Variables | What they do |
+|-----------|--------------|
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` | Google sign-in |
+| `DATABASE_URL` | Postgres DSN. Migrations run at startup. |
+| `REDIS_ADDR`, `REDIS_PASSWORD` | Chat history store. History is deleted when the room closes; a 24-hour expiry sweeps abandoned rooms. |
+| `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit credentials. The compose service and the backend read the same pair, so the tokens the backend mints are always accepted. The secret must be at least 32 characters. |
+| `VITE_API_URL`, `VITE_LIVEKIT_URL` | Frontend URLs, inlined at build time. The API points at the backend; LiveKit is `ws://localhost:7880` locally. Set it to the `wss://` URL of [LiveKit Cloud](https://livekit.io) in production. |
+| `TMDB_API_KEY` | Movie search. Used by the backend proxy only, never sent to the browser. |
 
 ## Tests
 
@@ -71,7 +66,7 @@ backend/
   internal/oauth/       # Google OAuth
   internal/tmdb/        # movie search proxy
   internal/webrtc/      # LiveKit tokens
-frontend/app/           # Next.js routes, components, and lib
+frontend/app/           # React app: routes, screens, and lib
 docs/schema.mmd         # storage layout
 docker-compose.yml      # dev stack
 docker-compose.e2e.yml  # isolated test stack
@@ -81,21 +76,12 @@ Makefile
 
 ## Stack
 
-| Layer        | Tech                                                                                |
-| ------------ | ----------------------------------------------------------------------------------- |
-| Frontend     | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Motion, livekit-client |
-| <<<<<<< HEAD |
-| Backend      | Go 1.24, chi, gorilla/websocket, pgx/v5, golang-migrate/v4, livekit/protocol        |
-| Storage      | PostgreSQL 17                                                                       |
-| WebRTC       | LiveKit                                                                             |
-| Auth         | Google OAuth 2.0                                                                    |
-| Movies       | TMDB, proxied by the backend                                                        |
-| =======      |
-| Backend      | Go 1.24, chi, gorilla/websocket, pgx/v5, golang-migrate/v4, livekit/protocol        |
-| Storage      | PostgreSQL 17                                                                       |
-| Chat         | Redis 8.6, deleted when the room closes                                             |
-| WebRTC       | LiveKit                                                                             |
-| Auth         | Google OAuth 2.0                                                                    |
-| Movies       | TMDB, proxied by the backend                                                        |
-
-> > > > > > > 6940032 (docs: document the chat store)
+| Layer | Tech |
+|-------|------|
+| Frontend | React 19, Vite, React Router, TypeScript, Tailwind CSS 4, shadcn/ui, Motion, livekit-client |
+| Backend | Go 1.24, chi, gorilla/websocket, pgx/v5, golang-migrate/v4, livekit/protocol |
+| Storage | PostgreSQL 17 |
+| Chat | Redis 8.6, deleted when the room closes |
+| WebRTC | LiveKit |
+| Auth | Google OAuth 2.0 |
+| Movies | TMDB, proxied by the backend |

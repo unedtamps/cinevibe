@@ -1,5 +1,3 @@
-"use client";
-
 import {
   createContext,
   useContext,
@@ -7,7 +5,7 @@ import {
   useEffect,
   useCallback,
 } from "react";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "react-router";
 
 interface User {
   id: string;
@@ -37,7 +35,7 @@ const AuthContext = createContext<AuthContextType>({
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const router = useRouter();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const stored = localStorage.getItem("cinevibe_token");
@@ -65,8 +63,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem("cinevibe_user");
     setToken(null);
     setUser(null);
-    router.push("/login");
-  }, [router]);
+    navigate("/login");
+  }, [navigate]);
 
   return (
     <AuthContext.Provider
