@@ -13,12 +13,13 @@ import (
 	"github.com/nedo/cine-vibe-backend/internal/api/websocket"
 	"github.com/nedo/cine-vibe-backend/internal/oauth"
 	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
+	"github.com/nedo/cine-vibe-backend/internal/store/redis"
 	"github.com/nedo/cine-vibe-backend/internal/tmdb"
 	"github.com/nedo/cine-vibe-backend/internal/webrtc"
 	"github.com/nedo/cine-vibe-backend/pkg/httpx"
 )
 
-func SetupRouter(cfg *config.Config, pg *postgres.Store) http.Handler {
+func SetupRouter(cfg *config.Config, pg *postgres.Store, rd *redis.Store) http.Handler {
 	r := chi.NewRouter()
 
 	r.Use(chimw.Logger)
@@ -47,9 +48,9 @@ func SetupRouter(cfg *config.Config, pg *postgres.Store) http.Handler {
 		UserInfoURL:  cfg.OAuth.Google.UserInfoURL,
 	})
 	authHandler := handlers.NewAuthHandler(cfg, pg, googleProvider)
-	roomHandler := handlers.NewRoomHandler(cfg, pg, lk)
+	roomHandler := handlers.NewRoomHandler(cfg, pg, rd.Chat, lk)
 	movieHandler := handlers.NewMovieHandler(tmdb.NewClient(cfg.TMDB.APIKey, cfg.TMDB.BaseURL))
-	wsHandler := websocket.NewWSHandler(pg)
+	wsHandler := websocket.NewWSHandler(pg, rd)
 
 	notFound := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
@@ -81,6 +82,7 @@ func SetupRouter(cfg *config.Config, pg *postgres.Store) http.Handler {
 			protected.Get("/rooms/{id}", roomHandler.Get)
 			protected.Post("/rooms/{id}/join", roomHandler.Join)
 			protected.Post("/rooms/{id}/leave", roomHandler.Leave)
+			protected.Get("/rooms/{id}/chat", roomHandler.ChatHistory)
 			protected.Patch("/rooms/{id}/mode", roomHandler.SetMode)
 			protected.Patch("/rooms/{id}/lock", roomHandler.SetLock)
 			protected.Post("/rooms/{id}/close", roomHandler.Close)

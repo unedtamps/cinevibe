@@ -81,6 +81,15 @@ export interface Participant {
   joined_at: string;
 }
 
+export interface ChatMessage {
+  id: string;
+  room_id: string;
+  user_id: string;
+  display_name: string;
+  content: string;
+  sent_at: string;
+}
+
 export const api = {
   getRooms: (search = "", limit = 20, offset = 0) =>
     request<{ rooms: Room[]; total: number }>(
@@ -88,6 +97,9 @@ export const api = {
     ),
 
   getRoom: (id: string) => request<{ room: Room }>(`/rooms/${id}`),
+
+  getChat: (id: string, limit = 100) =>
+    request<{ messages: ChatMessage[] }>(`/rooms/${id}/chat?limit=${limit}`),
 
   createRoom: (data: {
     title: string;

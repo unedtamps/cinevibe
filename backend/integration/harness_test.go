@@ -19,9 +19,13 @@ import (
 	"github.com/nedo/cine-vibe-backend/config"
 	"github.com/nedo/cine-vibe-backend/internal/api"
 	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
+	"github.com/nedo/cine-vibe-backend/internal/store/redis"
 )
 
-var testDatabaseURL = envOr("TEST_DATABASE_URL", "postgres://cinevibe:cinevibe@127.0.0.1:5433/cinevibe_test?sslmode=disable")
+var (
+	testDatabaseURL = envOr("TEST_DATABASE_URL", "postgres://cinevibe:cinevibe@127.0.0.1:5433/cinevibe_test?sslmode=disable")
+	testRedisAddr   = envOr("TEST_REDIS_ADDR", "127.0.0.1:6380")
+)
 
 func envOr(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
@@ -50,6 +54,17 @@ func TestMain(m *testing.M) {
 	}
 	pg.Close()
 
+	rd, err := redis.New(ctx, testRedisAddr, "")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "integration tests need Redis at %s, start it with: make test-infra\n%v\n", testRedisAddr, err)
+		os.Exit(1)
+	}
+	if err := rd.FlushDB(ctx); err != nil {
+		fmt.Fprintf(os.Stderr, "flush test redis: %v\n", err)
+		os.Exit(1)
+	}
+	rd.Close()
+
 	os.Exit(m.Run())
 }
 
@@ -57,6 +72,7 @@ type testEnv struct {
 	t      *testing.T
 	cfg    *config.Config
 	pg     *postgres.Store
+	rd     *redis.Store
 	server *httptest.Server
 	client *http.Client
 }
@@ -77,6 +93,9 @@ func newTestEnv(t *testing.T) *testEnv {
 		Port:        "0",
 		Env:         "test",
 		DatabaseDSN: testDatabaseURL,
+		Redis: config.RedisConfig{
+			Addr: testRedisAddr,
+		},
 		JWT: config.JWTConfig{
 			Secret:    "integration-secret",
 			AccessTTL: time.Hour,
@@ -106,7 +125,13 @@ func newTestEnv(t *testing.T) *testEnv {
 	}
 	t.Cleanup(func() { pg.Close() })
 
-	handler = api.SetupRouter(cfg, pg)
+	rd, err := redis.New(context.Background(), cfg.Redis.Addr, cfg.Redis.Password)
+	if err != nil {
+		t.Fatalf("connect test redis: %v", err)
+	}
+	t.Cleanup(func() { rd.Close() })
+
+	handler = api.SetupRouter(cfg, pg, rd)
 
 	client := &http.Client{
 		Timeout: 5 * time.Second,
@@ -119,6 +144,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		t:      t,
 		cfg:    cfg,
 		pg:     pg,
+		rd:     rd,
 		server: server,
 		client: client,
 	}

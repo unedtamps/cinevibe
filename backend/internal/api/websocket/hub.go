@@ -14,6 +14,7 @@ type Hub struct {
 	sync.RWMutex
 	Rooms map[string]map[*Client]bool
 	pg    *postgres.Store
+	chat  *ChatWriter
 
 	Register   chan *Client
 	Unregister chan *Client
@@ -26,10 +27,11 @@ type RoomMessage struct {
 	Exclude string
 }
 
-func NewHub(pg *postgres.Store) *Hub {
+func NewHub(pg *postgres.Store, chat *ChatWriter) *Hub {
 	return &Hub{
 		Rooms:      make(map[string]map[*Client]bool),
 		pg:         pg,
+		chat:       chat,
 		Register:   make(chan *Client),
 		Unregister: make(chan *Client),
 		Broadcast:  make(chan *RoomMessage, 256),
@@ -97,6 +99,8 @@ func (h *Hub) ProcessMessage(c *Client, msg models.WSMessage) {
 		h.handleTakeMic(c, msg)
 	case "make_master":
 		h.handleMakeMaster(c, msg)
+	case "chat_message":
+		h.handleChatMessage(c, msg)
 	case "leave_room":
 		h.Unregister <- c
 	case "ping":

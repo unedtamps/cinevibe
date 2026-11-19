@@ -10,19 +10,21 @@ import (
 	"github.com/nedo/cine-vibe-backend/internal/api/middleware"
 	"github.com/nedo/cine-vibe-backend/internal/models"
 	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
+	"github.com/nedo/cine-vibe-backend/internal/store/redis"
 	"github.com/nedo/cine-vibe-backend/internal/tmdb"
 	"github.com/nedo/cine-vibe-backend/internal/webrtc"
 	"github.com/nedo/cine-vibe-backend/pkg/httpx"
 )
 
 type RoomHandler struct {
-	cfg *config.Config
-	pg  *postgres.Store
-	lk  *webrtc.LiveKitService
+	cfg  *config.Config
+	pg   *postgres.Store
+	chat *redis.ChatStore
+	lk   *webrtc.LiveKitService
 }
 
-func NewRoomHandler(cfg *config.Config, pg *postgres.Store, lk *webrtc.LiveKitService) *RoomHandler {
-	return &RoomHandler{cfg: cfg, pg: pg, lk: lk}
+func NewRoomHandler(cfg *config.Config, pg *postgres.Store, chat *redis.ChatStore, lk *webrtc.LiveKitService) *RoomHandler {
+	return &RoomHandler{cfg: cfg, pg: pg, chat: chat, lk: lk}
 }
 
 func (h *RoomHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -264,6 +266,7 @@ func (h *RoomHandler) Close(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.pg.Presence.DeleteRoom(r.Context(), id)
+	h.chat.Clear(r.Context(), id)
 
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"message": "room closed"})
 }
@@ -279,6 +282,30 @@ func (h *RoomHandler) MyRooms(w http.ResponseWriter, r *http.Request) {
 		rooms = []models.Room{}
 	}
 	httpx.WriteJSON(w, http.StatusOK, models.RoomsResponse{Rooms: rooms, Total: len(rooms)})
+}
+
+func (h *RoomHandler) ChatHistory(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "invalid_id"})
+		return
+	}
+
+	limit, _ := strconv.Atoi(withDefault(r.URL.Query().Get("limit"), "50"))
+	if limit < 1 {
+		limit = 50
+	}
+
+	messages, err := h.chat.Recent(r.Context(), id, limit)
+	if err != nil {
+		httpx.WriteJSON(w, http.StatusInternalServerError, models.ErrorResponse{Error: "chat_failed"})
+		return
+	}
+	if messages == nil {
+		messages = []models.ChatMessage{}
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, models.ChatHistoryResponse{Messages: messages})
 }
 
 func withDefault(value, fallback string) string {

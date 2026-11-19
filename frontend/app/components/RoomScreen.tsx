@@ -3,12 +3,12 @@
 import { useState, useEffect, useRef } from "react";
 import {
   ArrowLeft, Mic, MicOff, Hand, Users,
-  Lock, Unlock, DoorOpen, Crown,
+  Lock, Unlock, DoorOpen, Crown, MessageSquare, Send, X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ParticipantCard } from "./ParticipantCard";
-import { api, Room, Participant, tmdbPoster } from "../lib/api";
+import { api, Room, Participant, ChatMessage, tmdbPoster } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { useRoomPresence } from "../lib/room-presence";
 import { useLiveKit, setKeepAlive } from "../lib/livekit";
@@ -56,6 +56,13 @@ export function RoomScreen() {
 
   const [confirmType, setConfirmType] = useState<ConfirmType>(null);
   const [confirmTargetId, setConfirmTargetId] = useState<string | null>(null);
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatInput, setChatInput] = useState("");
+  const [unreadChat, setUnreadChat] = useState(0);
+  const chatOpenRef = useRef(false);
+  const chatListRef = useRef<HTMLDivElement>(null);
 
   const { isMuted, toggleMute, forceMute, activeSpeakers } = useLiveKit(
     roomId,
@@ -161,6 +168,16 @@ export function RoomScreen() {
       case "room_closed":
         router.push("/dashboard");
         break;
+      case "chat": {
+        const chat = (msg as { message?: ChatMessage }).message;
+        if (chat) {
+          setMessages((prev) => [...prev, chat]);
+          if (!chatOpenRef.current) {
+            setUnreadChat((prev) => prev + 1);
+          }
+        }
+        break;
+      }
       case "pong":
         break;
     }
@@ -212,6 +229,12 @@ export function RoomScreen() {
         setIsMaster(roomData.room.creator_id === user?.id);
       }
       connectWebSocket();
+
+      // Late joiners read the conversation before they arrived.
+      api
+        .getChat(roomId)
+        .then((data) => setMessages(data.messages ?? []))
+        .catch(() => {});
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "Failed to join room";
@@ -324,6 +347,29 @@ export function RoomScreen() {
       setIsRoomLocked(newLock);
     } catch {}
   };
+
+  const toggleChat = () => {
+    const next = !chatOpen;
+    chatOpenRef.current = next;
+    setChatOpen(next);
+    if (next) {
+      setUnreadChat(0);
+    }
+  };
+
+  const sendChatMessage = () => {
+    const content = chatInput.trim();
+    if (!content) return;
+    sendWS("chat_message", { content });
+    setChatInput("");
+  };
+
+  useEffect(() => {
+    const el = chatListRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [messages, chatOpen]);
 
   const confirmTarget = participants.find(
     (p) => p.user_id === confirmTargetId
@@ -573,6 +619,21 @@ export function RoomScreen() {
             )}
 
             <Button
+              variant={chatOpen ? "default" : "secondary"}
+              size="icon"
+              onClick={toggleChat}
+              title="Chat"
+              className="size-12 [&_svg]:size-5 relative"
+            >
+              <MessageSquare className="w-4 h-4 md:w-5 md:h-5" />
+              {unreadChat > 0 && !chatOpen && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-medium flex items-center justify-center">
+                  {unreadChat > 9 ? "9+" : unreadChat}
+                </span>
+              )}
+            </Button>
+
+            <Button
               variant="destructive"
               onClick={handleLeave}
               className="rounded-full"
@@ -584,6 +645,77 @@ export function RoomScreen() {
       </div>
 
       <div className="absolute bottom-[140px] md:bottom-[150px] left-0 right-0 h-10 bg-gradient-to-t from-background to-transparent pointer-events-none z-10" />
+
+      {chatOpen && (
+        <div className="absolute inset-y-0 right-0 z-30 w-full sm:w-80 flex flex-col bg-card border-l border-border/60">
+          <div className="flex items-center justify-between px-4 h-12 border-b shrink-0">
+            <h3 className="text-sm font-semibold tracking-tight">Chat</h3>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8 text-muted-foreground hover:text-foreground"
+              onClick={toggleChat}
+            >
+              <X className="size-4" />
+            </Button>
+          </div>
+
+          <div
+            ref={chatListRef}
+            className="flex-1 overflow-y-auto px-4 py-3 space-y-3"
+          >
+            {messages.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center mt-8">
+                No messages yet. Say hi to the room.
+              </p>
+            ) : (
+              messages.map((m) => (
+                <div key={m.id}>
+                  <div className="flex items-baseline gap-2">
+                    <span
+                      className={`text-xs font-medium truncate ${
+                        m.user_id === user?.id ? "text-primary" : "text-foreground"
+                      }`}
+                    >
+                      {m.display_name || "Someone"}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground shrink-0">
+                      {formatChatTime(m.sent_at)}
+                    </span>
+                  </div>
+                  <p className="text-sm text-foreground mt-0.5 break-words whitespace-pre-wrap">
+                    {m.content}
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              sendChatMessage();
+            }}
+            className="flex gap-2 p-3 border-t shrink-0"
+          >
+            <input
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              maxLength={500}
+              placeholder="Message the room"
+              className="flex-1 min-w-0 px-4 py-2 text-sm bg-background border border-input rounded-full text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/50 transition-all"
+            />
+            <Button
+              type="submit"
+              size="icon"
+              disabled={!chatInput.trim()}
+              className="size-9 shrink-0"
+            >
+              <Send className="size-4" />
+            </Button>
+          </form>
+        </div>
+      )}
 
       {isRoomLocked && (
         <div className="absolute top-16 md:top-20 right-4 md:right-8 z-30 bg-amber-500/15 border border-amber-500/40 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
@@ -715,4 +847,10 @@ export function RoomScreen() {
       </AlertDialog>
     </div>
   );
+}
+
+function formatChatTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }

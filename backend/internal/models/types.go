@@ -65,6 +65,29 @@ type RoomState struct {
 	Participants []Participant `json:"participants"`
 }
 
+type ChatMessage struct {
+	ID          uuid.UUID `json:"id"`
+	RoomID      uuid.UUID `json:"room_id"`
+	UserID      uuid.UUID `json:"user_id"`
+	DisplayName string    `json:"display_name"`
+	Content     string    `json:"content"`
+	SentAt      time.Time `json:"sent_at"`
+}
+
+func (m ChatMessage) Validate() error {
+	if utf8.RuneCountInString(m.Content) == 0 {
+		return errors.New("content is required")
+	}
+	if utf8.RuneCountInString(m.Content) > 500 {
+		return errors.New("content must be at most 500 characters")
+	}
+	return nil
+}
+
+type ChatHistoryResponse struct {
+	Messages []ChatMessage `json:"messages"`
+}
+
 type CreateMovieRequest struct {
 	TMDBID      int    `json:"tmdb_id"`
 	Title       string `json:"title"`

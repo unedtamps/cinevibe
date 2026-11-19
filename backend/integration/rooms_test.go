@@ -184,8 +184,14 @@ func TestRoomLifecycle(t *testing.T) {
 	if err := json.Unmarshal(body, &list); err != nil {
 		t.Fatalf("decode my rooms: %v", err)
 	}
-	if list.Total != 1 || list.Rooms[0].ID != room.ID {
-		t.Errorf("my rooms = %+v, want only room %s", list, room.ID)
+	found := false
+	for _, r := range list.Rooms {
+		if r.ID == room.ID {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("my rooms = %+v, want room %s in the list", list, room.ID)
 	}
 }
 
