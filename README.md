@@ -16,15 +16,15 @@ Voice-based social club for cinephiles — real-time audio discussions about fil
 │   ├── config/          # env-driven config
 │   └── internal/
 │       ├── api/         # HTTP routes, middleware, websocket
-│       ├── store/       # redis stores
+│       ├── store/       # postgres store + embedded migrations
 │       ├── oauth/       # Google OAuth flow
 │       ├── tmdb/        # movie search proxy
 │       └── webrtc/      # LiveKit token issuance
 ├── frontend/            # Next.js 16 frontend
 │   └── app/             # routes, components, lib
 ├── docs/                # storage layout (mermaid)
-├── docker-compose.yml   # redis, redisinsight, livekit, backend, frontend
-├── docker-compose.e2e.yml # isolated test stack (ports 8998, 6380, 8081)
+├── docker-compose.yml   # postgres, livekit, backend, frontend
+├── docker-compose.e2e.yml # isolated test stack (ports 8998, 5433, 8081)
 ├── Makefile             # dev / dev-frontend / dev-backend
 └── .env.example         # all config in one place
 ```
@@ -34,16 +34,16 @@ Voice-based social club for cinephiles — real-time audio discussions about fil
 ### Dependencies
 
 - **Go** 1.24+ and **Node.js** 20+
-- **Redis** 8.6 (via Docker or local, AOF persistence on)
+- **PostgreSQL** 17 (via Docker or local, migrations run automatically at startup)
 - [Infisical CLI](https://infisical.com/docs/cli/overview) (logged in, secrets in the project's `dev` environment)
 
 ### Infrastructure
 
 ```bash
-make infra-up                         # start Redis + LiveKit (env via infisical)
+make infra-up                         # start Postgres + LiveKit (env via infisical)
 ```
 
-RedisInsight runs at http://localhost:5540. Add a connection to `redis:6379` to browse keys, both containers share the compose network.
+Postgres listens on `localhost:5432` (user `cinevibe`, password `cinevibe`, db `cinevibe`). Browse it with `psql postgres://cinevibe:cinevibe@localhost:5432/cinevibe`.
 
 ### Backend
 
@@ -96,16 +96,16 @@ Movie search is proxied through the backend. Set `TMDB_API_KEY` in the Infisical
 | `make dev` | Run frontend + backend in parallel |
 | `make dev-frontend` | `cd frontend && infisical run --env=dev -- npm run dev` |
 | `make dev-backend` | `cd backend && infisical run --env=dev -- go run cmd/server/main.go` |
-| `make infra-up` | `docker compose up -d redis livekit redisinsight` (env via infisical) |
+| `make infra-up` | `docker compose up -d postgres livekit` (env via infisical) |
 | `make compose-up` | Full stack in Docker (env via infisical) |
-| `make test-integration` | In-process tests against Redis on :6380, stubbed Google and TMDB |
+| `make test-integration` | In-process tests against Postgres on :5433, stubbed Google and TMDB |
 | `make test-e2e` | Build the e2e stack, run the containerized tests, tear it down |
 
 ## Tests
 
 Both suites are isolated from the dev stack. They use their own project, ports, and a stub service for Google and TMDB, so nothing touches your data or the network.
 
-`make test-integration` starts Redis from `docker-compose.e2e.yml` on port 6380 and runs `go test -tags=integration ./integration`. The router runs in-process with stub OAuth and TMDB servers, and the tests cover login, the room lifecycle and its join gates, WebSocket roles, and movie search. They also pin the HTTP boundary: CORS headers and the disallowed-origin 403, the exact 404 text, the trailing-slash redirect, and the 401 shape.
+`make test-integration` starts PostgreSQL from `docker-compose.e2e.yml` on port 5433 and runs `go test -tags=integration ./integration`. The router runs in-process with stub OAuth and TMDB servers, and the tests cover login, the room lifecycle and its join gates, WebSocket roles, and movie search. They also pin the HTTP boundary: CORS headers and the disallowed-origin 403, the exact 404 text, the trailing-slash redirect, and the 401 shape.
 
 `make test-e2e` builds the backend image and brings up the full stack from `docker-compose.e2e.yml` under the `cinevibe-e2e` project. Tests hit the real HTTP and WebSocket surface on port 8998, then the stack is torn down with its volumes.
 
@@ -114,9 +114,8 @@ Both suites are isolated from the dev stack. They use their own project, ports, 
 | Layer | Tech |
 |-------|------|
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Motion, livekit-client, @livekit/components-react |
-| Backend | Go 1.24, chi, gorilla/websocket, pgx/v5, go-redis/v9, golang-migrate/v4, livekit/protocol |
-| Storage | Redis 8.6 (AOF) |
-| Cache | Redis 8.6 |
+| Backend | Go 1.24, chi, gorilla/websocket, pgx/v5, golang-migrate/v4, livekit/protocol |
+| Storage | PostgreSQL 17 (migrations at startup) |
 | WebRTC | LiveKit (Cloud in prod, local Docker in dev) |
 | Auth | Google OAuth 2.0 |
 | Movies | TMDB API (server-side proxy) |

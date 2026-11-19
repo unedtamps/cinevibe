@@ -1,40 +1,84 @@
-%% Storage layout. Redis is the system of record, with AOF persistence (appendonly yes).
+%% Storage layout. PostgreSQL 17 is the system of record; migrations run at startup.
 %% Render with: mmdc -i docs/schema.mmd -o schema.svg
-%% Redis becomes the system of record and runs with AOF persistence (appendonly yes).
-%% Title search filters live rooms in Go. No server-side index backs it.
-%% Participant count is HLEN on room:{id}:participants.
+%% Movies ride inside rooms as JSONB, keeping the wire format (movie ids, room_id, timestamps).
+%% Title search filters live rooms with an indexed ILIKE query, backed by a partial index on is_live.
 %% There is no join history. Participants are current-only.
-%% user:{id}:rooms holds rooms the user created, not rooms they are in. Current room is user:{id}:presence.
-%% ratelimit:{ip}:{path} keys are infra counters with a TTL, not domain data.
+%% Presence rows carry expires_at: any add refreshes the whole room's rows, reads filter on it.
+%% rate_limits rows are infra counters with a window, not domain data.
+%% sessions are joined to users at read time, so profile updates propagate to logged-in sessions.
 
-flowchart TD
-    subgraph identity
-        U["user:{id} = {user JSON}<br/>string"]
-        UE["user:email:{email} = {user_id}<br/>string, SETNX"]
-        UP["user:provider:{provider}:{pid} = {user_id}<br/>string, SETNX"]
-    end
+erDiagram
+    users {
+        uuid id PK
+        text email UK
+        text display_name
+        text avatar_url
+        text provider
+        text provider_id
+        timestamptz created_at
+    }
 
-    subgraph rooms
-        R["room:{id} = {room JSON, movies[], creator_name}<br/>string"]
-        RL["rooms:live = {room_id -> created_at}<br/>zset"]
-        UR["user:{id}:rooms = {room_id, ...}<br/>set, rooms this user created"]
-    end
+    sessions {
+        text token PK
+        uuid user_id FK
+        timestamptz created_at
+        timestamptz expires_at
+    }
 
-    subgraph presence
-        RP["room:{id}:participants = {user_id -> {role, joined_at}}<br/>hash, TTL 24h"]
-        RS["room:{id}:speakers = {user_id, ...}<br/>set, TTL 24h"]
-        RH["room:{id}:hand_raises = {user_id -> raised_at}<br/>zset, TTL 24h"]
-        PR["user:{id}:presence = {room_id}<br/>string, current room, TTL 24h"]
-    end
+    rooms {
+        uuid id PK
+        uuid creator_id FK
+        text creator_name "denormalized from users"
+        text title
+        text_array tags
+        text room_mode "open | controlled"
+        boolean is_locked
+        boolean is_live
+        text image_url
+        text_array genres
+        jsonb movies
+        timestamptz started_at
+        timestamptz ended_at
+        timestamptz created_at
+    }
 
-    subgraph sessions
-        S["session:{token} = {user JSON}<br/>string, TTL 24h"]
-    end
+    room_participants {
+        uuid room_id FK
+        uuid user_id FK
+        text role "master | listener"
+        timestamptz joined_at
+        timestamptz expires_at
+    }
 
-    UE -->|"resolves an email to"| U
-    UP -->|"resolves a provider login to"| U
-    RL -->|"indexes a live room into"| R
-    UR -->|"resolves a created room into"| R
-    R -->|"copies creator id and name from"| U
-    RP -->|"joins display names from"| U
-    S -->|"carries the user from"| U
+    room_speakers {
+        uuid room_id FK
+        uuid user_id FK
+        timestamptz granted_at
+        timestamptz expires_at
+    }
+
+    room_hand_raises {
+        uuid room_id FK
+        uuid user_id FK
+        timestamptz raised_at
+        timestamptz expires_at
+    }
+
+    user_presence {
+        uuid user_id PK, FK
+        uuid room_id FK
+        timestamptz expires_at
+    }
+
+    rate_limits {
+        text bucket PK
+        bigint count
+        timestamptz expires_at
+    }
+
+    users ||--o{ sessions : "logs in with"
+    users ||--o{ rooms : "creates"
+    users ||--o{ user_presence : "currently in"
+    rooms ||--o{ room_participants : "has"
+    rooms ||--o{ room_speakers : "grants mics in"
+    rooms ||--o{ room_hand_raises : "collects hands in"
