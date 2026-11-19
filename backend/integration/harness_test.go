@@ -12,20 +12,16 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/nedo/cine-vibe-backend/config"
 	"github.com/nedo/cine-vibe-backend/internal/api"
-	"github.com/nedo/cine-vibe-backend/internal/store/redis"
+	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
 )
 
-var (
-	testRedisAddr = envOr("TEST_REDIS_ADDR", "127.0.0.1:6380")
-	testRedisDB   = envIntOr("TEST_REDIS_DB", 15)
-)
+var testDatabaseURL = envOr("TEST_DATABASE_URL", "postgres://cinevibe:cinevibe@127.0.0.1:5433/cinevibe_test?sslmode=disable")
 
 func envOr(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
@@ -34,29 +30,25 @@ func envOr(key, fallback string) string {
 	return fallback
 }
 
-func envIntOr(key string, fallback int) int {
-	if v := os.Getenv(key); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			return n
-		}
-	}
-	return fallback
-}
-
 func TestMain(m *testing.M) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	rd, err := redis.New(ctx, config.RedisConfig{Addr: testRedisAddr, DB: testRedisDB})
+	if err := postgres.RunMigrations(testDatabaseURL); err != nil {
+		fmt.Fprintf(os.Stderr, "integration tests need PostgreSQL at %s, start it with: make test-infra\n%v\n", testDatabaseURL, err)
+		os.Exit(1)
+	}
+
+	pg, err := postgres.New(ctx, testDatabaseURL)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "integration tests need Redis at %s, start it with: make test-infra\n%v\n", testRedisAddr, err)
+		fmt.Fprintf(os.Stderr, "connect test postgres: %v\n", err)
 		os.Exit(1)
 	}
-	if err := rd.Client.FlushDB(ctx).Err(); err != nil {
-		fmt.Fprintf(os.Stderr, "flush test redis db: %v\n", err)
+	if err := pg.TruncateAll(ctx); err != nil {
+		fmt.Fprintf(os.Stderr, "truncate test tables: %v\n", err)
 		os.Exit(1)
 	}
-	rd.Close()
+	pg.Close()
 
 	os.Exit(m.Run())
 }
@@ -64,7 +56,7 @@ func TestMain(m *testing.M) {
 type testEnv struct {
 	t      *testing.T
 	cfg    *config.Config
-	rd     *redis.Store
+	pg     *postgres.Store
 	server *httptest.Server
 	client *http.Client
 }
@@ -82,12 +74,9 @@ func newTestEnv(t *testing.T) *testEnv {
 	t.Cleanup(server.Close)
 
 	cfg := &config.Config{
-		Port: "0",
-		Env:  "test",
-		Redis: config.RedisConfig{
-			Addr: testRedisAddr,
-			DB:   testRedisDB,
-		},
+		Port:        "0",
+		Env:         "test",
+		DatabaseDSN: testDatabaseURL,
 		JWT: config.JWTConfig{
 			Secret:    "integration-secret",
 			AccessTTL: time.Hour,
@@ -111,13 +100,13 @@ func newTestEnv(t *testing.T) *testEnv {
 		},
 	}
 
-	rd, err := redis.New(context.Background(), cfg.Redis)
+	pg, err := postgres.New(context.Background(), cfg.DatabaseDSN)
 	if err != nil {
-		t.Fatalf("connect test redis: %v", err)
+		t.Fatalf("connect test postgres: %v", err)
 	}
-	t.Cleanup(func() { rd.Close() })
+	t.Cleanup(func() { pg.Close() })
 
-	handler = api.SetupRouter(cfg, rd)
+	handler = api.SetupRouter(cfg, pg)
 
 	client := &http.Client{
 		Timeout: 5 * time.Second,
@@ -129,7 +118,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	return &testEnv{
 		t:      t,
 		cfg:    cfg,
-		rd:     rd,
+		pg:     pg,
 		server: server,
 		client: client,
 	}

@@ -8,7 +8,7 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/nedo/cine-vibe-backend/internal/api/middleware"
 	"github.com/nedo/cine-vibe-backend/internal/models"
-	"github.com/nedo/cine-vibe-backend/internal/store/redis"
+	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
 	"github.com/nedo/cine-vibe-backend/pkg/httpx"
 )
 
@@ -22,13 +22,13 @@ var upgrader = websocket.Upgrader{
 
 type WSHandler struct {
 	hub *Hub
-	rd  *redis.Store
+	pg  *postgres.Store
 }
 
-func NewWSHandler(rd *redis.Store) *WSHandler {
-	hub := NewHub(rd)
+func NewWSHandler(pg *postgres.Store) *WSHandler {
+	hub := NewHub(pg)
 	go hub.Run()
-	return &WSHandler{hub: hub, rd: rd}
+	return &WSHandler{hub: hub, pg: pg}
 }
 
 func (h *WSHandler) HandleRoom(w http.ResponseWriter, r *http.Request) {
@@ -40,7 +40,7 @@ func (h *WSHandler) HandleRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	room, err := h.rd.Rooms.FindByID(r.Context(), roomID)
+	room, err := h.pg.Rooms.FindByID(r.Context(), roomID)
 	if err != nil {
 		httpx.WriteJSON(w, http.StatusNotFound, models.ErrorResponse{Error: "not_found"})
 		return

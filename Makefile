@@ -8,16 +8,16 @@ dev-backend:
 	cd backend && infisical run --env=dev -- go run cmd/server/main.go
 
 infra-up:
-	infisical run --env=dev -- docker compose up -d redis livekit redisinsight
+	infisical run --env=dev -- docker compose up -d postgres livekit
 
 compose-up:
 	infisical run --env=dev -- docker compose up -d
 
 test-infra:
-	docker compose -f docker-compose.e2e.yml up -d redis
+	docker compose -f docker-compose.e2e.yml up -d postgres
 
 test-integration: test-infra
-	cd backend && TEST_REDIS_ADDR=127.0.0.1:6380 TEST_REDIS_DB=15 go test -tags=integration ./integration -count=1 -v
+	cd backend && TEST_DATABASE_URL="postgres://cinevibe:cinevibe@127.0.0.1:5433/cinevibe_test?sslmode=disable" go test -tags=integration ./integration -count=1 -v
 
 test-e2e:
 	docker compose -f docker-compose.e2e.yml up -d --build

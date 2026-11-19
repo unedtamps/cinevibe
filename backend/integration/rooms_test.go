@@ -131,11 +131,14 @@ func TestRoomLifecycle(t *testing.T) {
 		t.Fatalf("close = %d, want 200, body: %s", status, body)
 	}
 
-	exists, err := e.rd.Client.Exists(context.Background(), "user:"+twoID+":presence").Result()
+	var presenceCount int
+	err := e.pg.Pool.QueryRow(context.Background(),
+		`SELECT COUNT(*) FROM user_presence WHERE user_id::text = $1`, twoID,
+	).Scan(&presenceCount)
 	if err != nil {
-		t.Fatalf("check presence key: %v", err)
+		t.Fatalf("check presence row: %v", err)
 	}
-	if exists != 0 {
+	if presenceCount != 0 {
 		t.Error("closing the room must clear the presence pointer of everyone inside")
 	}
 

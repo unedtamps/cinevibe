@@ -6,15 +6,15 @@ import (
 	"strings"
 
 	"github.com/nedo/cine-vibe-backend/internal/models"
-	"github.com/nedo/cine-vibe-backend/internal/store/redis"
+	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
 	"github.com/nedo/cine-vibe-backend/pkg/httpx"
 )
 
 type AuthMiddleware struct {
-	sessions *redis.SessionStore
+	sessions *postgres.SessionStore
 }
 
-func NewAuthMiddleware(sessions *redis.SessionStore) *AuthMiddleware {
+func NewAuthMiddleware(sessions *postgres.SessionStore) *AuthMiddleware {
 	return &AuthMiddleware{sessions: sessions}
 }
 

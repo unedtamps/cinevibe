@@ -45,17 +45,9 @@ func TestLoginAndProfile(t *testing.T) {
 	}
 
 	var userCount int64
-	keys, err := e.rd.Client.Keys(context.Background(), "user:*").Result()
+	err := e.pg.Pool.QueryRow(context.Background(), `SELECT COUNT(*) FROM users`).Scan(&userCount)
 	if err != nil {
-		t.Fatalf("list user keys: %v", err)
-	}
-	for _, key := range keys {
-		if key == "user:email:stub@test.local" || key == "user:provider:google:stub-google-user" {
-			continue
-		}
-		if key == "user:"+response.User.ID {
-			userCount++
-		}
+		t.Fatalf("count stored users: %v", err)
 	}
 	if userCount != 1 {
 		t.Errorf("stored user records = %d, want 1", userCount)

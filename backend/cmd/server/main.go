@@ -12,7 +12,7 @@ import (
 
 	"github.com/nedo/cine-vibe-backend/config"
 	"github.com/nedo/cine-vibe-backend/internal/api"
-	"github.com/nedo/cine-vibe-backend/internal/store/redis"
+	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
 )
 
 func main() {
@@ -21,14 +21,18 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	rd, err := redis.New(ctx, cfg.Redis)
-	if err != nil {
-		log.Fatalf("Failed to connect to Redis: %v", err)
+	if err := postgres.RunMigrations(cfg.DatabaseDSN); err != nil {
+		log.Fatalf("Failed to run migrations: %v", err)
 	}
-	defer rd.Close()
-	log.Println("Connected to Redis")
 
-	router := api.SetupRouter(cfg, rd)
+	pg, err := postgres.New(ctx, cfg.DatabaseDSN)
+	if err != nil {
+		log.Fatalf("Failed to connect to PostgreSQL: %v", err)
+	}
+	defer pg.Close()
+	log.Println("Connected to PostgreSQL")
+
+	router := api.SetupRouter(cfg, pg)
 
 	addr := fmt.Sprintf(":%s", cfg.Port)
 	srv := &http.Server{

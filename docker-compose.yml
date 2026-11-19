@@ -1,27 +1,20 @@
 services:
-  redis:
-    container_name: cinevibe-redis
-    image: redis:8.6-alpine
-    command: ["redis-server", "--appendonly", "yes"]
+  postgres:
+    container_name: cinevibe-postgres
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: cinevibe
+      POSTGRES_PASSWORD: cinevibe
+      POSTGRES_DB: cinevibe
     ports:
-      - "6379:6379"
+      - "5432:5432"
     volumes:
-      - redisdata:/data
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "pg_isready -U cinevibe -d cinevibe"]
       interval: 5s
       timeout: 5s
       retries: 5
-  redisinsight:
-    container_name: cinevibe-redisinsight
-    image: redis/redisinsight:latest
-    ports:
-      - "5540:5540"
-    volumes:
-      - redisinsightdata:/data
-    depends_on:
-      redis:
-        condition: service_healthy
   livekit:
     container_name: cinevibe-livekit
     image: livekit/livekit-server:latest
@@ -50,14 +43,12 @@ services:
     ports:
       - "8999:8999"
     # Values resolve from the shell env injected by `make compose-up`
-    # (infisical). The Redis host is pinned here because the dev
+    # (infisical). The database host is pinned here because the dev
     # environment stores host-style 127.0.0.1 addresses.
     environment:
-      REDIS_ADDR: redis:6379
+      DATABASE_URL: postgres://cinevibe:cinevibe@postgres:5432/cinevibe?sslmode=disable
       BACKEND_PORT: ${BACKEND_PORT:-8999}
       ENV: ${ENV:-development}
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-      REDIS_DB: ${REDIS_DB:-0}
       JWT_SECRET: ${JWT_SECRET}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-24h}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
@@ -69,7 +60,7 @@ services:
       TMDB_API_KEY: ${TMDB_API_KEY}
       TMDB_API_URL: ${TMDB_API_URL:-https://api.themoviedb.org/3}
     depends_on:
-      redis:
+      postgres:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8999/api/health || exit 1"]
@@ -94,5 +85,4 @@ services:
       backend:
         condition: service_healthy
 volumes:
-  redisdata:
-  redisinsightdata:
+  pgdata:

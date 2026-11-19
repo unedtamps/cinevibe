@@ -1,12 +1,16 @@
 name: cinevibe-e2e
 
 services:
-  redis:
-    image: redis:8.6-alpine
+  postgres:
+    image: postgres:17-alpine
     ports:
-      - "6380:6379"
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: cinevibe
+      POSTGRES_PASSWORD: cinevibe
+      POSTGRES_DB: cinevibe_test
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "pg_isready -U cinevibe -d cinevibe_test"]
       interval: 2s
       timeout: 2s
       retries: 20
@@ -27,9 +31,7 @@ services:
     environment:
       BACKEND_PORT: "8999"
       ENV: test
-      REDIS_ADDR: redis:6379
-      REDIS_PASSWORD: ""
-      REDIS_DB: "0"
+      DATABASE_URL: postgres://cinevibe:cinevibe@postgres:5432/cinevibe_test?sslmode=disable
       JWT_SECRET: e2e-secret
       JWT_ACCESS_TTL: 1h
       LIVEKIT_API_KEY: devkey
@@ -44,7 +46,7 @@ services:
       TMDB_API_KEY: e2e-tmdb-key
       TMDB_API_URL: http://stub:8081/tmdb
     depends_on:
-      redis:
+      postgres:
         condition: service_healthy
       stub:
         condition: service_started

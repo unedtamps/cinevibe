@@ -8,7 +8,7 @@ import (
 type Config struct {
 	Port        string
 	Env         string
-	Redis       RedisConfig
+	DatabaseDSN string
 	JWT         JWTConfig
 	LiveKit     LiveKitConfig
 	OAuth       OAuthConfig
@@ -19,12 +19,6 @@ type Config struct {
 type TMDBConfig struct {
 	APIKey  string
 	BaseURL string
-}
-
-type RedisConfig struct {
-	Addr     string
-	Password string
-	DB       int
 }
 
 type JWTConfig struct {
@@ -55,13 +49,9 @@ func Load() *Config {
 	ttl, _ := time.ParseDuration(getEnv("JWT_ACCESS_TTL", "24h"))
 
 	return &Config{
-		Port: getEnv("BACKEND_PORT", "8080"),
-		Env:  getEnv("ENV", "development"),
-		Redis: RedisConfig{
-			Addr:     getEnv("REDIS_ADDR", "localhost:6379"),
-			Password: getEnv("REDIS_PASSWORD", ""),
-			DB:       0,
-		},
+		Port:        getEnv("BACKEND_PORT", "8080"),
+		Env:         getEnv("ENV", "development"),
+		DatabaseDSN: getEnv("DATABASE_URL", "postgres://cinevibe:cinevibe@localhost:5432/cinevibe?sslmode=disable"),
 		JWT: JWTConfig{
 			Secret:    getEnv("JWT_SECRET", "change-me"),
 			AccessTTL: ttl,

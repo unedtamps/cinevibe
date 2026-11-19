@@ -11,22 +11,22 @@ import (
 	"github.com/nedo/cine-vibe-backend/internal/api/middleware"
 	"github.com/nedo/cine-vibe-backend/internal/models"
 	"github.com/nedo/cine-vibe-backend/internal/oauth"
-	"github.com/nedo/cine-vibe-backend/internal/store/redis"
+	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
 	"github.com/nedo/cine-vibe-backend/pkg/httpx"
 )
 
 type AuthHandler struct {
 	cfg    *config.Config
-	rd     *redis.Store
+	pg     *postgres.Store
 	google *oauth.GoogleProvider
 }
 
 func NewAuthHandler(
 	cfg *config.Config,
-	rd *redis.Store,
+	pg *postgres.Store,
 	google *oauth.GoogleProvider,
 ) *AuthHandler {
-	return &AuthHandler{cfg: cfg, rd: rd, google: google}
+	return &AuthHandler{cfg: cfg, pg: pg, google: google}
 }
 
 type oauthState struct {
@@ -59,7 +59,7 @@ func (h *AuthHandler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) handleOAuthUser(w http.ResponseWriter, r *http.Request, userInfo *oauth.UserInfo) {
 	ctx := r.Context()
 
-	user, err := h.rd.Users.FindByProvider(ctx, userInfo.Provider, userInfo.ID)
+	user, err := h.pg.Users.FindByProvider(ctx, userInfo.Provider, userInfo.ID)
 	if err != nil {
 		user = &models.User{
 			Email:       userInfo.Email,
@@ -68,20 +68,20 @@ func (h *AuthHandler) handleOAuthUser(w http.ResponseWriter, r *http.Request, us
 			Provider:    userInfo.Provider,
 			ProviderID:  userInfo.ID,
 		}
-		if createErr := h.rd.Users.Create(ctx, user); createErr != nil {
+		if createErr := h.pg.Users.Create(ctx, user); createErr != nil {
 			http.Redirect(w, r, h.cfg.FrontendURL+"/login?error=user_create_failed", http.StatusTemporaryRedirect)
 			return
 		}
 	} else if user.DisplayName != userInfo.Name || user.AvatarURL != userInfo.Avatar {
 		user.DisplayName = userInfo.Name
 		user.AvatarURL = userInfo.Avatar
-		if updateErr := h.rd.Users.Update(ctx, user); updateErr != nil {
+		if updateErr := h.pg.Users.Update(ctx, user); updateErr != nil {
 			log.Printf("Warning: failed to update user profile: %v", updateErr)
 		}
 	}
 
 	token := uuid.New().String()
-	if err := h.rd.Sessions.Set(ctx, token, user, h.cfg.JWT.AccessTTL); err != nil {
+	if err := h.pg.Sessions.Set(ctx, token, user, h.cfg.JWT.AccessTTL); err != nil {
 		http.Redirect(w, r, h.cfg.FrontendURL+"/login?error=session_error", http.StatusTemporaryRedirect)
 		return
 	}
@@ -93,7 +93,7 @@ func (h *AuthHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 	token := middleware.TokenFrom(r)
 	user := middleware.UserFrom(r)
 
-	if err := h.rd.Sessions.Set(r.Context(), token, user, h.cfg.JWT.AccessTTL); err != nil {
+	if err := h.pg.Sessions.Set(r.Context(), token, user, h.cfg.JWT.AccessTTL); err != nil {
 		httpx.WriteJSON(w, http.StatusInternalServerError, models.ErrorResponse{Error: "session_error"})
 		return
 	}
@@ -103,7 +103,7 @@ func (h *AuthHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	token := middleware.TokenFrom(r)
-	h.rd.Sessions.Delete(r.Context(), token)
+	h.pg.Sessions.Delete(r.Context(), token)
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"message": "logged out"})
 }
 
