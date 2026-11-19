@@ -3,119 +3,88 @@
 Voice-based social club for cinephiles — real-time audio discussions about films.
 
 [![build](https://github.com/unedtamps/cinevibe/actions/workflows/build.yaml/badge.svg)](https://github.com/unedtamps/cinevibe/actions/workflows/build.yaml)
+=======
+
+[![build](https://img.shields.io/github/actions/workflow/status/unedtamps/cinevibe/build.yaml?branch=master&label=build)](../../actions/workflows/build.yaml)
 [![Go](https://img.shields.io/badge/Go-1.24-00ADD8?logo=go)](backend/go.mod)
 [![Node](https://img.shields.io/badge/Node-20-339933?logo=node.js)](frontend/package.json)
 [![Docker Hub backend](https://img.shields.io/docker/pulls/unedotamps/cinevibe-backend?logo=docker&label=backend)](https://hub.docker.com/r/unedotamps/cinevibe-backend)
 [![Docker Hub frontend](https://img.shields.io/docker/pulls/unedotamps/cinevibe-frontend?logo=docker&label=frontend)](https://hub.docker.com/r/unedotamps/cinevibe-frontend)
 
-## Structure
+Cinevibe is a voice-based social club for cinephiles. Each room is a live audio conversation anchored to a film: a master opens the room, speakers talk, and listeners raise a hand to speak.
 
-```
-├── backend/             # Go backend (chi + WebSocket + LiveKit)
-│   ├── cmd/server/      # entrypoint (main.go)
-│   ├── config/          # env-driven config
-│   └── internal/
-│       ├── api/         # HTTP routes, middleware, websocket
-│       ├── store/       # postgres store + embedded migrations
-│       ├── oauth/       # Google OAuth flow
-│       ├── tmdb/        # movie search proxy
-│       └── webrtc/      # LiveKit token issuance
-├── frontend/            # Next.js 16 frontend
-│   └── app/             # routes, components, lib
-├── docs/                # storage layout (mermaid)
-├── docker-compose.yml   # postgres, livekit, backend, frontend
-├── docker-compose.e2e.yml # isolated test stack (ports 8998, 5433, 8081)
-├── Makefile             # dev / dev-frontend / dev-backend
-└── .env.example         # all config in one place
-```
+## Run the app
 
-## Quick Start
-
-### Dependencies
-
-- **Go** 1.24+ and **Node.js** 20+
-- **PostgreSQL** 17 (via Docker or local, migrations run automatically at startup)
-- [Infisical CLI](https://infisical.com/docs/cli/overview) (logged in, secrets in the project's `dev` environment)
-
-### Infrastructure
+You need Go 1.24+, Node.js 20+, Docker, and the [Infisical CLI](https://infisical.com/docs/cli/overview) logged in to the project's `dev` environment.
 
 ```bash
-make infra-up                         # start Postgres + LiveKit (env via infisical)
+make infra-up        # start Postgres and LiveKit
+make dev-backend     # backend on :8999, migrations run on boot
 ```
-
-Postgres listens on `localhost:5432` (user `cinevibe`, password `cinevibe`, db `cinevibe`). Browse it with `psql postgres://cinevibe:cinevibe@localhost:5432/cinevibe`.
-
-### Backend
-
-```bash
-make dev-backend                      # start on :8999 (secrets via infisical)
-```
-
-### Frontend
 
 ```bash
 cd frontend
 npm install
-npm run dev                           # start on :3000
+npm run dev          # frontend on :3000
 ```
 
-### Run both at once
+`make dev` runs the backend and frontend together. `make compose-up` runs the whole stack in Docker.
+
+Postgres listens on `localhost:5432` (user `cinevibe`, password `cinevibe`, database `cinevibe`):
 
 ```bash
-make dev                              # frontend (:3000) + backend (:8999) in parallel
+psql postgres://cinevibe:cinevibe@localhost:5432/cinevibe
 ```
 
-## Auth
+## Configuration
 
-OAuth login via Google. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URL` in the Infisical `dev` environment.
+Every variable lives in the Infisical `dev` environment. `.env.example` documents the full list.
 
-## Voice (WebRTC)
-
-Audio goes through [LiveKit](https://livekit.io).
-
-**Local development:** run LiveKit with Docker.
-
-```bash
-make infra-up    # ws://localhost:7880
-```
-
-In the Infisical `dev` environment:
-- `NEXT_PUBLIC_LIVEKIT_URL=ws://localhost:7880`
-- `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` — the compose service and the backend read the same pair, so the backend's tokens are always accepted. The secret must be at least 32 characters.
-
-**Production:** use [LiveKit Cloud](https://livekit.io) (or self-host). Set `NEXT_PUBLIC_LIVEKIT_URL` to its `wss://` URL (consumed by the frontend build via the Docker build arg) and `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` in `.env`.
-
-## Movies (TMDB)
-
-Movie search is proxied through the backend. Set `TMDB_API_KEY` in the Infisical `dev` environment — it is used server-side only and never exposed to the browser.
-
-## Makefile (root)
-
-| Target | Description |
-|--------|-------------|
-| `make dev` | Run frontend + backend in parallel |
-| `make dev-frontend` | `cd frontend && infisical run --env=dev -- npm run dev` |
-| `make dev-backend` | `cd backend && infisical run --env=dev -- go run cmd/server/main.go` |
-| `make infra-up` | `docker compose up -d postgres livekit` (env via infisical) |
-| `make compose-up` | Full stack in Docker (env via infisical) |
-| `make test-integration` | In-process tests against Postgres on :5433, stubbed Google and TMDB |
-| `make test-e2e` | Build the e2e stack, run the containerized tests, tear it down |
+| Variables                                                         | What they do                                                                                                                                                                 |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` | Google sign-in                                                                                                                                                               |
+| `DATABASE_URL`                                                    | Postgres DSN. Migrations run at startup.                                                                                                                                     |
+| `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`                           | LiveKit credentials. The compose service and the backend read the same pair, so the tokens the backend mints are always accepted. The secret must be at least 32 characters. |
+| `NEXT_PUBLIC_LIVEKIT_URL`                                         | `ws://localhost:7880` locally. Set it to the `wss://` URL of [LiveKit Cloud](https://livekit.io) in production.                                                              |
+| `TMDB_API_KEY`                                                    | Movie search. Used by the backend proxy only, never sent to the browser.                                                                                                     |
 
 ## Tests
 
-Both suites are isolated from the dev stack. They use their own project, ports, and a stub service for Google and TMDB, so nothing touches your data or the network.
+Both suites run against their own containers and a stub for Google and TMDB, so nothing touches your dev data or the network.
 
-`make test-integration` starts PostgreSQL from `docker-compose.e2e.yml` on port 5433 and runs `go test -tags=integration ./integration`. The router runs in-process with stub OAuth and TMDB servers, and the tests cover login, the room lifecycle and its join gates, WebSocket roles, and movie search. They also pin the HTTP boundary: CORS headers and the disallowed-origin 403, the exact 404 text, the trailing-slash redirect, and the 401 shape.
+```bash
+make test-integration   # router in-process, Postgres on :5433
+make test-e2e           # full stack on :8998, torn down after the run
+```
 
-`make test-e2e` builds the backend image and brings up the full stack from `docker-compose.e2e.yml` under the `cinevibe-e2e` project. Tests hit the real HTTP and WebSocket surface on port 8998, then the stack is torn down with its volumes.
+The integration tests cover login, the room lifecycle and its join gates, WebSocket roles, and movie search. They also pin the HTTP boundary: CORS, the exact 404 text, the trailing-slash redirect, and the 401 shape. The e2e tests hit the real HTTP and WebSocket surface with the backend running in Docker.
 
-## Tech Stack
+## Repository layout
 
-| Layer | Tech |
-|-------|------|
-| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Motion, livekit-client, @livekit/components-react |
-| Backend | Go 1.24, chi, gorilla/websocket, pgx/v5, golang-migrate/v4, livekit/protocol |
-| Storage | PostgreSQL 17 (migrations at startup) |
-| WebRTC | LiveKit (Cloud in prod, local Docker in dev) |
-| Auth | Google OAuth 2.0 |
-| Movies | TMDB API (server-side proxy) |
+```
+backend/
+  cmd/server/           # entrypoint
+  config/               # env-driven config
+  internal/api/         # routes, middleware, websocket
+  internal/store/       # Postgres store and embedded migrations
+  internal/oauth/       # Google OAuth
+  internal/tmdb/        # movie search proxy
+  internal/webrtc/      # LiveKit tokens
+frontend/app/           # Next.js routes, components, and lib
+docs/schema.mmd         # storage layout
+docker-compose.yml      # dev stack
+docker-compose.e2e.yml  # isolated test stack
+Makefile
+.env.example            # every config variable
+```
+
+## Stack
+
+| Layer    | Tech                                                                                |
+| -------- | ----------------------------------------------------------------------------------- |
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Motion, livekit-client |
+| Backend  | Go 1.24, chi, gorilla/websocket, pgx/v5, golang-migrate/v4, livekit/protocol        |
+| Storage  | PostgreSQL 17                                                                       |
+| WebRTC   | LiveKit                                                                             |
+| Auth     | Google OAuth 2.0                                                                    |
+| Movies   | TMDB, proxied by the backend                                                        |
