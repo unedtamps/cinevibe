@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import {
   ArrowLeft, Mic, MicOff, Hand, Users,
-  Lock, Unlock, DoorOpen, Crown, MessageSquare, Send, X,
+  Lock, Unlock, DoorOpen, Crown, MessageSquare, Send, X, AlertCircle,
 } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -49,6 +49,7 @@ export function RoomScreen() {
   const [isRoomLocked, setIsRoomLocked] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState("");
   const [liveKitToken, setLiveKitToken] = useState<string | null>(null);
   const [micGranted, setMicGranted] = useState(false);
 
@@ -249,9 +250,9 @@ export function RoomScreen() {
         .then((data) => setMessages(data.messages ?? []))
         .catch(() => {});
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Failed to join room";
-      setError(message);
+      const code = err instanceof Error ? err.message : "request_failed";
+      setErrorCode(code);
+      setError(joinErrorMessage(code));
       setLoading(false);
     }
   };
@@ -397,9 +398,24 @@ export function RoomScreen() {
   }
 
   if (error && !room) {
+    const locked = errorCode === "room_locked";
     return (
-      <div className="flex flex-col items-center justify-center h-full bg-background gap-4">
-        <p className="text-destructive">{error}</p>
+      <div className="flex flex-col items-center justify-center h-full bg-background gap-5 px-6 text-center">
+        <div
+          className={`flex size-12 items-center justify-center rounded-full ${
+            locked
+              ? "bg-amber-500/15 text-amber-600"
+              : "bg-muted text-muted-foreground"
+          }`}
+        >
+          {locked ? <Lock className="size-5" /> : <AlertCircle className="size-5" />}
+        </div>
+        <div className="space-y-1">
+          <p className="text-base font-medium text-foreground">
+            {locked ? "This room is locked" : "Can't join this room"}
+          </p>
+          <p className="text-sm text-muted-foreground max-w-sm">{error}</p>
+        </div>
         <Link
           to="/dashboard"
           className="px-4 py-2 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 transition-colors text-sm"
@@ -882,4 +898,19 @@ function formatChatTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+// Turns the backend's error codes into something a person can act on.
+function joinErrorMessage(code: string): string {
+  switch (code) {
+    case "room_locked":
+      return "The host needs to unlock it before anyone can join.";
+    case "room_closed":
+      return "This room has closed. Head back to the dashboard to find another one.";
+    case "room_not_found":
+    case "not_found":
+      return "This room no longer exists.";
+    default:
+      return "Something went wrong while joining. Please try again.";
+  }
 }

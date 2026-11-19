@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Search, SlidersHorizontal, Plus, Film } from "lucide-react";
+import { Search, SlidersHorizontal, Plus, Film, Lock } from "lucide-react";
 import { useNavigate } from "react-router";
 import { RoomCard } from "./RoomCard";
 import { CreateRoomModal } from "./CreateRoomModal";
@@ -136,7 +136,7 @@ export function DashboardScreen() {
   };
 
   const confirmJoinRoom = () => {
-    if (selectedRoomToJoin) {
+    if (selectedRoomToJoin && !selectedRoomToJoin.is_locked) {
       navigate(`/room?id=${selectedRoomToJoin.id}`);
     }
   };
@@ -400,8 +400,9 @@ export function DashboardScreen() {
                   <span>{selectedRoomToJoin?.participant_count} participants</span>
                 </div>
                 <AlertDialogDescription>
-                  Join this live discussion? You will enter as a listener and
-                  can raise your hand to speak.
+                  {selectedRoomToJoin?.is_locked
+                    ? "This room is locked. The host has to unlock it before anyone can join."
+                    : "Join this live discussion? You will enter as a listener and can raise your hand to speak."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
 
@@ -415,10 +416,25 @@ export function DashboardScreen() {
                 </div>
               )}
 
+              {selectedRoomToJoin?.is_locked && (
+                <div className="flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700">
+                  <Lock className="size-3.5 shrink-0" />
+                  <span>The host locked this room. Try again after they unlock it.</span>
+                </div>
+              )}
+
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={confirmJoinRoom}>
-                  Join Room
+                <AlertDialogAction
+                  onClick={confirmJoinRoom}
+                  disabled={!!selectedRoomToJoin?.is_locked}
+                  className={
+                    selectedRoomToJoin?.is_locked
+                      ? "pointer-events-none opacity-50"
+                      : undefined
+                  }
+                >
+                  {selectedRoomToJoin?.is_locked ? "Room Locked" : "Join Room"}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { Film, Users } from "lucide-react";
+import { Film, Lock, Users } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { Room } from "../lib/api";
 
@@ -39,14 +39,22 @@ export function RoomCard({ room, index, onJoin }: RoomCardProps) {
         )}
 
         <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3">
-          {room.is_live ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-2.5 py-1 text-[11px] font-medium text-foreground backdrop-blur-sm">
-              <span className="size-1.5 rounded-full bg-destructive" />
-              LIVE
-            </span>
-          ) : (
-            <span />
-          )}
+          <div className="flex items-center gap-1.5">
+            {room.is_live && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-2.5 py-1 text-[11px] font-medium text-foreground backdrop-blur-sm">
+                <span className="size-1.5 rounded-full bg-destructive" />
+                LIVE
+              </span>
+            )}
+            {room.is_locked && (
+              <span
+                title="Locked room"
+                className="inline-flex items-center rounded-full bg-white/85 p-1.5 text-foreground backdrop-blur-sm"
+              >
+                <Lock className="size-3" />
+              </span>
+            )}
+          </div>
           <span className="inline-flex items-center gap-1 rounded-full bg-white/85 px-2.5 py-1 text-[11px] font-medium text-foreground backdrop-blur-sm">
             <Users className="size-3 text-muted-foreground" />
             {room.participant_count}
