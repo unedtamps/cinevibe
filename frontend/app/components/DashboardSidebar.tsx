@@ -84,12 +84,12 @@ export function DashboardSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <a href="/dashboard">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <Film className="size-4" />
                 </div>
                 <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-semibold tracking-[0.12em] font-[family-name:var(--font-playfair)]">
-                    CINEVIBE
+                  <span className="font-semibold tracking-tight">
+                    Cinevibe
                   </span>
                   <span className="text-[10px] text-muted-foreground">
                     {liveCount} rooms live
@@ -164,7 +164,7 @@ export function DashboardSidebar({
                 <SidebarMenuButton
                   onClick={onCreateRoom}
                   tooltip="Create Room"
-                  className="bg-accent text-accent-foreground hover:bg-accent/90"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   <Plus className="size-4" />
                   <span>Create Room</span>
@@ -179,7 +179,7 @@ export function DashboardSidebar({
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" tooltip={user?.display_name || "You"}>
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-gradient-to-br from-secondary to-primary">
+              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-muted overflow-hidden">
                 {user?.avatar_url ? (
                   <img
                     src={user.avatar_url}
@@ -188,7 +188,7 @@ export function DashboardSidebar({
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <User className="size-4 text-white" />
+                  <User className="size-4 text-muted-foreground" />
                 )}
               </div>
               <div className="flex flex-col gap-0.5 leading-none">

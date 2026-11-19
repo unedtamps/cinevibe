@@ -11,7 +11,7 @@ export function RoomBanner() {
   if (!activeRoom) return null;
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card/95 backdrop-blur-xl">
+    <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-border/60 bg-card/80 backdrop-blur-2xl">
       <div className="flex items-center justify-between px-4 py-2.5 max-w-screen-2xl mx-auto">
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -24,9 +24,9 @@ export function RoomBanner() {
                 />
               </div>
             )}
-            <div className="hidden sm:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-accent/10 border border-accent/20">
-              <div className="w-1.5 h-1.5 rounded-full bg-accent" />
-              <span className="text-xs text-accent font-medium">LIVE</span>
+            <div className="hidden sm:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-destructive/10 border border-destructive/20">
+              <div className="w-1.5 h-1.5 rounded-full bg-destructive" />
+              <span className="text-xs text-destructive font-medium">LIVE</span>
             </div>
             <div className="min-w-0">
               <p className="text-sm text-foreground truncate">

@@ -157,26 +157,19 @@ export function CreateRoomModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <div className="flex items-center gap-3">
-            <div className="flex aspect-square size-10 items-center justify-center rounded-xl bg-gradient-to-br from-accent to-secondary">
-              <Film className="size-5 text-accent-foreground" />
-            </div>
-            <div>
-              <DialogTitle className="font-[family-name:var(--font-playfair)]">
-                Create Room
-              </DialogTitle>
-              <DialogDescription className="text-xs">
-                Search and select movies to discuss
-              </DialogDescription>
-            </div>
-          </div>
+          <DialogTitle className="text-lg font-semibold tracking-tight">
+            Create Room
+          </DialogTitle>
+          <DialogDescription className="text-xs">
+            Search and select movies to discuss
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-5 mt-2">
           {/* Movie Search */}
           <div>
-            <label className="block text-sm text-muted-foreground mb-2 tracking-wide">
-              MOVIES <span className="text-destructive">*</span>
+            <label className="block text-sm font-medium text-foreground mb-2">
+              Movies <span className="text-destructive">*</span>
             </label>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -188,11 +181,11 @@ export function CreateRoomModal({
                   movieResults.length > 0 && setShowResults(true)
                 }
                 placeholder="Search for a movie..."
-                className="w-full pl-10 pr-4 py-3 bg-input-background border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-accent/50 transition-all"
+                className="w-full pl-10 pr-4 py-3 bg-card border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/50 transition-all"
                 disabled={selectedMovies.length >= 50}
               />
               {searching && (
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
               )}
             </div>
 
@@ -205,10 +198,11 @@ export function CreateRoomModal({
                   />
                   <motion.div
                     ref={resultsRef}
-                    initial={{ opacity: 0, y: -8 }}
+                    initial={{ opacity: 0, y: -6 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    className="relative z-30 mt-1 bg-card border border-border rounded-xl shadow-2xl overflow-hidden max-h-[260px] overflow-y-auto"
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ type: "spring", bounce: 0, duration: 0.3 }}
+                    className="relative z-30 mt-1 bg-card border rounded-xl shadow-[0_16px_48px_-12px_rgba(0,0,0,0.18)] overflow-hidden max-h-[260px] overflow-y-auto"
                   >
                     {movieResults.map((movie) => {
                       const alreadySelected = selectedMovies.find(
@@ -247,7 +241,7 @@ export function CreateRoomModal({
                               {movie.release_date?.slice(0, 4) || "—"}
                             </p>
                             {alreadySelected && (
-                              <span className="text-[10px] text-accent">
+                              <span className="text-[10px] text-primary">
                                 Already added
                               </span>
                             )}
@@ -271,9 +265,10 @@ export function CreateRoomModal({
                   {selectedMovies.map((movie) => (
                     <motion.div
                       key={movie.id}
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      exit={{ scale: 0 }}
+                      initial={{ scale: 0.8, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      exit={{ scale: 0.8, opacity: 0 }}
+                      transition={{ type: "spring", bounce: 0.15, duration: 0.35 }}
                       className="relative group"
                     >
                       <div className="flex items-center gap-2 p-1.5 pr-7 rounded-lg bg-card border border-border">
@@ -302,7 +297,7 @@ export function CreateRoomModal({
                       <button
                         type="button"
                         onClick={() => removeMovie(movie.id)}
-                        className="absolute -top-1.5 -right-1.5 size-5 rounded-full bg-destructive text-white flex items-center justify-center hover:bg-destructive/90 transition-colors"
+                        className="absolute -top-1.5 -right-1.5 size-5 rounded-full bg-muted border text-muted-foreground flex items-center justify-center hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30 transition-colors"
                       >
                         <X className="size-3" />
                       </button>
@@ -333,15 +328,15 @@ export function CreateRoomModal({
 
           {/* Room Title */}
           <div>
-            <label className="block text-sm text-muted-foreground mb-2 tracking-wide">
-              ROOM TITLE <span className="text-destructive">*</span>
+            <label className="block text-sm font-medium text-foreground mb-2">
+              Room title <span className="text-destructive">*</span>
             </label>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., Let's talk about Inception's ending"
-              className="w-full px-4 py-3 bg-input-background border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-accent/50 transition-all"
+              className="w-full px-4 py-3 bg-card border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/50 transition-all"
               maxLength={60}
               required
             />
@@ -352,8 +347,8 @@ export function CreateRoomModal({
 
           {/* Tags */}
           <div>
-            <label className="block text-sm text-muted-foreground mb-2 tracking-wide">
-              TAGS (OPTIONAL)
+            <label className="block text-sm font-medium text-foreground mb-2">
+              Tags (optional)
             </label>
             <div className="relative">
               <Hash className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -363,7 +358,7 @@ export function CreateRoomModal({
                 onChange={(e) => setTagInput(e.target.value)}
                 onKeyDown={handleAddTag}
                 placeholder="Add topic tag (press Enter)"
-                className="w-full pl-10 pr-4 py-3 bg-input-background border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-accent/50 transition-all"
+                className="w-full pl-10 pr-4 py-3 bg-card border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/50 transition-all"
                 maxLength={20}
                 disabled={tags.length >= 50}
               />

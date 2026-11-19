@@ -4,43 +4,46 @@
 
 :root {
   --font-size: 16px;
-  --background: #0A0A0F;
-  --foreground: #F8FAFC;
-  --card: #1A1A2E;
-  --card-foreground: #F8FAFC;
-  --popover: #1E1E35;
-  --popover-foreground: #F8FAFC;
-  --primary: #E11D48;
-  --primary-foreground: #FFFFFF;
-  --secondary: #FB7185;
-  --secondary-foreground: #0A0A0F;
-  --muted: #1E1E35;
-  --muted-foreground: #94A3B8;
-  --accent: #2563EB;
-  --accent-foreground: #FFFFFF;
-  --destructive: #EF4444;
-  --destructive-foreground: #FFFFFF;
-  --border: rgba(255, 255, 255, 0.1);
-  --input: rgba(255, 255, 255, 0.1);
-  --input-background: #12121C;
-  --switch-background: #334155;
+
+  /* Apple-light: gray canvas, white surfaces, hairline rules */
+  --background: #f5f5f7;
+  --foreground: #1d1d1f;
+  --card: #ffffff;
+  --card-foreground: #1d1d1f;
+  --popover: #ffffff;
+  --popover-foreground: #1d1d1f;
+  --primary: #0071e3;
+  --primary-foreground: #ffffff;
+  --secondary: #e8e8ed;
+  --secondary-foreground: #1d1d1f;
+  --muted: #efeff4;
+  --muted-foreground: #6e6e73;
+  --accent: #e8e8ed;
+  --accent-foreground: #1d1d1f;
+  --destructive: #ff3b30;
+  --destructive-foreground: #ffffff;
+  --speaking: #34c759;
+  --border: rgba(0, 0, 0, 0.08);
+  --input: rgba(0, 0, 0, 0.1);
+  --input-background: #ffffff;
+  --switch-background: #e8e8ed;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
-  --ring: #2563EB;
-  --chart-1: #E11D48;
-  --chart-2: #2563EB;
-  --chart-3: #06B6D4;
-  --chart-4: #8B5CF6;
-  --chart-5: #F59E0B;
-  --radius: 0.625rem;
-  --sidebar: #0D0D14;
-  --sidebar-foreground: #F8FAFC;
-  --sidebar-primary: #E11D48;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #1A1A2E;
-  --sidebar-accent-foreground: #F8FAFC;
-  --sidebar-border: rgba(255, 255, 255, 0.08);
-  --sidebar-ring: #2563EB;
+  --ring: #0071e3;
+  --chart-1: #0071e3;
+  --chart-2: #34c759;
+  --chart-3: #ff9f0a;
+  --chart-4: #af52de;
+  --chart-5: #ff3b30;
+  --radius: 0.75rem;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1d1d1f;
+  --sidebar-primary: #0071e3;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #efeff4;
+  --sidebar-accent-foreground: #1d1d1f;
+  --sidebar-border: rgba(0, 0, 0, 0.08);
+  --sidebar-ring: #0071e3;
 }
 
 @theme inline {
@@ -60,6 +63,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-speaking: var(--speaking);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-input-background: var(--input-background);
@@ -82,9 +86,9 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
-  --font-serif: var(--font-playfair), 'Playfair Display', Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 @layer base {
@@ -94,14 +98,11 @@
 
   body {
     @apply bg-background text-foreground;
-    font-family: var(--font-inter), 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
     font-weight: 400;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-  }
-
-  h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-playfair), 'Playfair Display', Georgia, serif;
   }
 }
 
@@ -109,26 +110,28 @@
   :where(:not(:has([class*=' text-']), :not(:has([class^='text-'])))) {
     h1 {
       font-size: var(--text-2xl);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
+      font-weight: 600;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
     }
 
     h2 {
       font-size: var(--text-xl);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
+      font-weight: 600;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
     }
 
     h3 {
       font-size: var(--text-lg);
       font-weight: var(--font-weight-medium);
-      line-height: 1.5;
+      line-height: 1.3;
     }
 
     h4 {
       font-size: var(--text-base);
       font-weight: var(--font-weight-medium);
-      line-height: 1.5;
+      line-height: 1.4;
     }
 
     label {
@@ -155,19 +158,62 @@ html {
   font-size: var(--font-size);
 }
 
-@keyframes wave {
-  0%, 100% {
-    transform: scaleY(0.4);
+/* Press feedback: respond on the press itself, not the release */
+@layer base {
+  button:not(:disabled) {
+    transition: transform 120ms ease-out;
   }
-  50% {
-    transform: scaleY(1);
+
+  button:not(:disabled):active {
+    transform: scale(0.97);
   }
 }
 
-.wave-bar {
-  transform-origin: bottom;
-  animation: wave 0.8s ease-in-out infinite;
-  will-change: transform;
+/* Radix dialogs materialize: scrim dims, sheet scales in from 0.96 */
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes overlay-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -47%) scale(0.96);
+  }
+}
+
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -49%) scale(0.97);
+  }
+}
+
+[data-slot="dialog-overlay"][data-state="open"],
+[data-slot="alert-dialog-overlay"][data-state="open"] {
+  animation: overlay-in 200ms ease-out both;
+}
+
+[data-slot="dialog-overlay"][data-state="closed"],
+[data-slot="alert-dialog-overlay"][data-state="closed"] {
+  animation: overlay-out 140ms ease-in both;
+}
+
+[data-slot="dialog-content"][data-state="open"],
+[data-slot="alert-dialog-content"][data-state="open"] {
+  animation: dialog-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-slot="dialog-content"][data-state="closed"],
+[data-slot="alert-dialog-content"][data-state="closed"] {
+  animation: dialog-out 150ms ease-in both;
 }
 
 html {
@@ -179,7 +225,13 @@ img {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -193,8 +245,8 @@ img {
   left: 0;
   z-index: 100;
   padding: 0.5rem 1rem;
-  background: #E11D48;
-  color: #FFFFFF;
+  background: #0071e3;
+  color: #ffffff;
   font-weight: 600;
   font-size: 0.875rem;
 }

@@ -32,21 +32,13 @@ import { Button } from "./ui/button";
 
 function RoomCardSkeleton() {
   return (
-    <div className="relative h-40 sm:h-44 md:h-48 lg:h-52 rounded-xl overflow-hidden border border-border">
-      <div className="absolute inset-0 bg-background" />
-      <div className="relative z-10 h-full flex flex-col justify-between p-3 md:p-4">
-        <div className="flex items-start justify-between">
-          <Skeleton className="h-5 w-14 rounded-full" />
-          <Skeleton className="h-5 w-10 rounded-full" />
-        </div>
-        <div>
-          <Skeleton className="h-5 w-full mb-2" />
-          <Skeleton className="h-4 w-3/4 mb-1.5" />
-          <div className="flex gap-1">
-            <Skeleton className="h-4 w-12 rounded-full" />
-            <Skeleton className="h-4 w-14 rounded-full" />
-            <Skeleton className="h-4 w-10 rounded-full" />
-          </div>
+    <div className="rounded-xl border bg-card overflow-hidden">
+      <Skeleton className="h-24 sm:h-28 md:h-32 w-full rounded-none" />
+      <div className="p-3.5 md:p-4">
+        <Skeleton className="h-4 w-3/4 mb-2.5" />
+        <div className="flex gap-1">
+          <Skeleton className="h-4 w-12 rounded-full" />
+          <Skeleton className="h-4 w-14 rounded-full" />
         </div>
       </div>
     </div>
@@ -190,25 +182,22 @@ export function DashboardScreen() {
 
       <SidebarInset id="main-content">
         <div className="relative w-full h-full bg-background overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-b from-background via-background to-background" />
-
-          <div className="relative z-20 border-b border-border">
+          <div className="relative z-20 border-b border-border/60 bg-card/70 backdrop-blur-2xl">
             <div className="flex items-center justify-between px-3 md:px-4 lg:px-6 pt-4 md:pt-6 pb-3">
               <div className="flex items-center gap-3">
                 <SidebarTrigger />
-                <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20">
-                  <div className="w-1.5 h-1.5 rounded-full bg-primary" />
-                  <span className="text-xs text-primary font-medium tracking-wide">
+                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-card border">
+                  <div className="w-1.5 h-1.5 rounded-full bg-destructive" />
+                  <span className="text-xs text-destructive font-medium">
                     LIVE
                   </span>
                 </div>
               </div>
 
               <div className="flex items-center gap-3">
-                <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted border border-border">
-                  <div className="w-1.5 h-1.5 rounded-full bg-accent" />
+                <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-card border">
                   <span className="text-muted-foreground text-xs">
-                    {rooms.length} Active
+                    {rooms.length} active
                   </span>
                 </div>
                 <Button
@@ -231,17 +220,17 @@ export function DashboardScreen() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground z-10" />
                 <input
                   type="text"
-                  placeholder="Search by Film or Tag..."
+                  placeholder="Search rooms by film or tag"
                   value={searchQuery}
                   onChange={handleSearchChange}
                   onFocus={() =>
                     searchQuery.trim() && setShowSearchPreview(true)
                   }
-                  className="w-full pl-9 pr-10 py-2 text-sm bg-input-background border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-accent/50 focus:bg-card transition-all"
+                  className="w-full pl-9 pr-10 py-2 text-sm bg-card border border-input rounded-full text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/50 transition-all"
                 />
                 <button
                   type="button"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-accent transition-colors z-10"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors z-10"
                 >
                   <SlidersHorizontal className="w-4 h-4" />
                 </button>
@@ -254,16 +243,16 @@ export function DashboardScreen() {
                         onClick={() => setShowSearchPreview(false)}
                       />
                       <motion.div
-                        initial={{ opacity: 0, y: -10 }}
+                        initial={{ opacity: 0, y: -8 }}
                         animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
-                        transition={{ duration: 0.15 }}
-                        className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-xl shadow-2xl overflow-hidden z-30 max-h-[300px] overflow-y-auto"
+                        exit={{ opacity: 0, y: -8 }}
+                        transition={{ type: "spring", bounce: 0, duration: 0.3 }}
+                        className="absolute top-full left-0 right-0 mt-2 bg-card border rounded-xl shadow-[0_16px_48px_-12px_rgba(0,0,0,0.18)] overflow-hidden z-30 max-h-[300px] overflow-y-auto"
                       >
-                        <div className="px-4 py-2 border-b border-border bg-card/50">
+                        <div className="px-4 py-2 border-b bg-muted/50">
                           <div className="flex items-center justify-between">
-                            <p className="text-xs text-muted-foreground tracking-wider">
-                              SEARCH RESULTS
+                            <p className="text-xs text-muted-foreground">
+                              Results
                             </p>
                             <span className="text-xs text-muted-foreground">
                               {searchResults.length} room
@@ -285,7 +274,7 @@ export function DashboardScreen() {
                                 )}
                               </div>
                               <div className="flex-1 min-w-0">
-                                <h3 className="text-sm text-foreground group-hover:text-accent transition-colors truncate">
+                                <h3 className="text-sm text-foreground truncate">
                                   {room.title}
                                 </h3>
                                 <span className="text-xs text-muted-foreground">
@@ -308,10 +297,11 @@ export function DashboardScreen() {
                           onClick={() => setShowSearchPreview(false)}
                         />
                         <motion.div
-                          initial={{ opacity: 0, y: -10 }}
+                          initial={{ opacity: 0, y: -8 }}
                           animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -10 }}
-                          className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-xl shadow-2xl overflow-hidden z-30 px-4 py-4 text-center"
+                          exit={{ opacity: 0, y: -8 }}
+                          transition={{ type: "spring", bounce: 0, duration: 0.3 }}
+                          className="absolute top-full left-0 right-0 mt-2 bg-card border rounded-xl shadow-[0_16px_48px_-12px_rgba(0,0,0,0.18)] overflow-hidden z-30 px-4 py-4 text-center"
                         >
                           <p className="text-sm text-muted-foreground">
                             No rooms found for &quot;{searchQuery}&quot;
@@ -326,16 +316,13 @@ export function DashboardScreen() {
 
           <div className="relative z-10 h-[calc(100%-120px)] md:h-[calc(100%-130px)] overflow-y-auto px-3 md:px-4 lg:px-6 pt-4 pb-6">
             <div className="flex items-center justify-between mb-5">
-              <div className="flex items-center gap-3">
-                <div className="h-6 w-1 rounded-full bg-gradient-to-b from-accent to-secondary" />
-                <div>
-                  <h2 className="text-foreground tracking-[0.1em] text-sm font-medium font-[family-name:var(--font-playfair)]">
-                    {activeCategory ? activeCategory : "LIVE DISCUSSIONS"}
-                  </h2>
-                  <p className="text-[10px] text-muted-foreground">
-                    Join the conversation
-                  </p>
-                </div>
+              <div>
+                <h2 className="text-foreground text-base font-semibold tracking-tight">
+                  {activeCategory ? activeCategory : "Live discussions"}
+                </h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Join the conversation
+                </p>
               </div>
               <div className="flex items-center gap-3">
                 {activeCategory && (
@@ -391,8 +378,16 @@ export function DashboardScreen() {
             <AlertDialogContent>
               <AlertDialogHeader>
                 <div className="flex items-center gap-3 mb-2">
-                  <div className="flex aspect-square size-10 items-center justify-center rounded-lg bg-gradient-to-br from-accent to-secondary">
-                    <Film className="size-5 text-accent-foreground" />
+                  <div className="flex aspect-square size-10 items-center justify-center rounded-lg bg-muted overflow-hidden">
+                    {selectedRoomToJoin?.image_url ? (
+                      <img
+                        src={selectedRoomToJoin.image_url}
+                        alt=""
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      <Film className="size-5 text-muted-foreground" />
+                    )}
                   </div>
                 </div>
                 <AlertDialogTitle>
@@ -424,10 +419,7 @@ export function DashboardScreen() {
 
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={confirmJoinRoom}
-                  className="bg-accent text-accent-foreground hover:bg-accent/90"
-                >
+                <AlertDialogAction onClick={confirmJoinRoom}>
                   Join Room
                 </AlertDialogAction>
               </AlertDialogFooter>

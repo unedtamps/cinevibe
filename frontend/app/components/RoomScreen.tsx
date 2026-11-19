@@ -332,7 +332,7 @@ export function RoomScreen() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full bg-background">
-        <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -343,7 +343,7 @@ export function RoomScreen() {
         <p className="text-destructive">{error}</p>
         <Link
           href="/dashboard"
-          className="px-4 py-2 rounded-lg bg-accent/20 text-accent hover:bg-accent/30 transition-all text-sm"
+          className="px-4 py-2 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 transition-colors text-sm"
         >
           Back to Dashboard
         </Link>
@@ -355,33 +355,24 @@ export function RoomScreen() {
 
   return (
     <div className="relative w-full h-full bg-background overflow-hidden">
-      {room.image_url && (
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-[0.12]"
-          style={{ backgroundImage: `url(${room.image_url})` }}
-        />
-      )}
-      <div className="absolute inset-0 bg-gradient-to-br from-secondary/30 via-background/60 to-primary/30" />
-      <div className="absolute bottom-0 left-0 right-0 h-2/3 bg-gradient-to-t from-background via-background/80 to-transparent" />
-
-      <div className="relative z-20 bg-background/60 backdrop-blur-xl border-b border-border">
+      <div className="relative z-20 bg-card/70 backdrop-blur-2xl border-b border-border/60">
         <div className="flex items-center justify-between px-4 md:px-6 lg:px-8 pt-4 md:pt-6 pb-3">
           <div className="flex items-center gap-3">
             <Button
               variant="ghost"
               size="icon"
               onClick={handleGoBack}
-              className="text-muted-foreground hover:text-accent"
+              className="text-muted-foreground hover:text-foreground"
             >
               <ArrowLeft className="w-5 h-5" />
             </Button>
             <div>
-              <h1 className="text-sm md:text-base text-foreground font-[family-name:var(--font-playfair)]">
+              <h1 className="text-sm md:text-base text-foreground font-semibold tracking-tight">
                 {room.title}
               </h1>
               <div className="flex items-center gap-2 mt-0.5">
                 <div className="flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-accent" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-destructive" />
                   <span className="text-xs text-muted-foreground">Live</span>
                 </div>
                 <span className="text-muted-foreground">·</span>
@@ -403,8 +394,8 @@ export function RoomScreen() {
                 onClick={toggleRoomLock}
                 className={
                   isRoomLocked
-                    ? "bg-yellow-500/20 text-yellow-400 border-yellow-500/40 hover:bg-yellow-500/30"
-                    : "hover:bg-yellow-500/10 hover:text-yellow-400 hover:border-yellow-500/30"
+                    ? "bg-amber-500/15 text-amber-600 border-amber-500/40 hover:bg-amber-500/25"
+                    : "hover:bg-amber-500/10 hover:text-amber-600 hover:border-amber-500/30"
                 }
                 title={isRoomLocked ? "Room Locked" : "Lock Room"}
               >
@@ -439,7 +430,7 @@ export function RoomScreen() {
             {room.movies.map((movie, i) => (
               <div
                 key={i}
-                className="flex items-center gap-1.5 rounded-lg bg-muted/50 border border-border p-1.5 pr-3"
+                className="flex items-center gap-1.5 rounded-lg bg-card border p-1.5 pr-3"
               >
                 <div className="w-8 h-[45px] rounded overflow-hidden flex-shrink-0 bg-muted">
                   {movie.poster_path ? (
@@ -463,9 +454,9 @@ export function RoomScreen() {
 
       <div className="relative z-10 h-[calc(100%-200px)] md:h-[calc(100%-220px)] overflow-y-auto px-4 md:px-6 lg:px-8 py-3 md:py-4">
         {!isMaster && (
-          <div className="mb-3 md:mb-4 p-2.5 rounded-lg bg-muted/50 border border-border">
+          <div className="mb-3 md:mb-4 p-2.5 rounded-lg bg-card border">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Mic className="w-3.5 h-3.5 text-accent" />
+              <Mic className="w-3.5 h-3.5 text-primary" />
               <span>Room master controls mics</span>
             </div>
           </div>
@@ -473,8 +464,8 @@ export function RoomScreen() {
 
         <div className="mb-4">
           <div className="flex items-center justify-between mb-2 md:mb-3">
-            <h2 className="text-xs text-muted-foreground tracking-wider">
-              {isMaster ? "MANAGE" : "PARTICIPANTS"}
+            <h2 className="text-xs font-medium text-muted-foreground">
+              {isMaster ? "Manage the room" : "Participants"}
             </h2>
             {isMaster && (
               <Button
@@ -496,7 +487,7 @@ export function RoomScreen() {
                 isMaster={isMaster}
                 isCurrentUser={participant.user_id === user?.id}
                 currentUserMuted={isMuted}
-                remoteMuted={activeSpeakers}
+                activeSpeakers={activeSpeakers}
                 onToggleSpeaking={() => toggleSpeaking(participant.user_id)}
                 onMakeMaster={() => handleMakeMasterClick(participant.user_id)}
               />
@@ -505,14 +496,14 @@ export function RoomScreen() {
         </div>
       </div>
 
-      <div className="absolute bottom-0 left-0 right-0 z-20 bg-background/80 backdrop-blur-xl border-t border-border">
+      <div className="absolute bottom-0 left-0 right-0 z-20 bg-card/80 backdrop-blur-2xl border-t border-border/60">
         <div className="px-4 md:px-6 lg:px-8 py-3 md:py-4">
-          <div className="mb-3 p-2.5 rounded-lg bg-muted/50 border border-border">
+          <div className="mb-3 p-2.5 rounded-lg bg-card border">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div
-                  className={`relative w-9 h-9 md:w-10 md:h-10 rounded-full bg-gradient-to-br from-accent to-secondary flex items-center justify-center overflow-hidden ${
-                    !isMuted && "ring-2 ring-accent ring-offset-2 ring-offset-background"
+                  className={`relative w-9 h-9 md:w-10 md:h-10 rounded-full bg-muted flex items-center justify-center overflow-hidden ${
+                    !isMuted && "ring-2 ring-speaking ring-offset-2 ring-offset-card"
                   }`}
                 >
                   {user?.avatar_url ? (
@@ -523,7 +514,7 @@ export function RoomScreen() {
                       referrerPolicy="no-referrer"
                     />
                   ) : (
-                    <span className="text-accent-foreground text-xs md:text-sm">
+                    <span className="text-foreground text-xs md:text-sm font-medium">
                       {user?.display_name?.charAt(0)?.toUpperCase() || "?"}
                     </span>
                   )}
@@ -542,7 +533,7 @@ export function RoomScreen() {
                 </div>
               </div>
               {hasHandRaised && !isMaster && (
-                <div className="text-yellow-400">
+                <div className="text-amber-500">
                   <Hand className="w-4 h-4 md:w-5 md:h-5" />
                 </div>
               )}
@@ -551,11 +542,13 @@ export function RoomScreen() {
 
           <div className="flex items-center justify-center gap-3">
             <Button
-              variant={isMuted ? "destructive" : "secondary"}
+              variant={isMuted ? "secondary" : "default"}
               size="icon"
               onClick={toggleMyMic}
               disabled={!isMaster && !micGranted}
-              className={`rounded-full ${!isMaster && !micGranted ? "opacity-50 cursor-not-allowed" : ""}`}
+              className={`size-12 [&_svg]:size-5 ${
+                !isMaster && !micGranted ? "opacity-50 cursor-not-allowed" : ""
+              }`}
             >
               {isMuted ? (
                 <MicOff className="w-4 h-4 md:w-5 md:h-5" />
@@ -569,10 +562,10 @@ export function RoomScreen() {
                 variant={hasHandRaised ? "secondary" : "outline"}
                 size="icon"
                 onClick={toggleMyHandRaise}
-                className={`rounded-full ${
+                className={`size-12 [&_svg]:size-5 ${
                   hasHandRaised
-                    ? "bg-yellow-500/20 text-yellow-400 border-yellow-500/40 hover:bg-yellow-500/30"
-                    : "hover:bg-yellow-500/10 hover:text-yellow-400 hover:border-yellow-500/30"
+                    ? "bg-amber-500/15 text-amber-600 border-amber-500/40 hover:bg-amber-500/25"
+                    : "hover:bg-amber-500/10 hover:text-amber-600 hover:border-amber-500/30"
                 }`}
               >
                 <Hand className="w-4 h-4 md:w-5 md:h-5" />
@@ -593,9 +586,9 @@ export function RoomScreen() {
       <div className="absolute bottom-[140px] md:bottom-[150px] left-0 right-0 h-10 bg-gradient-to-t from-background to-transparent pointer-events-none z-10" />
 
       {isRoomLocked && (
-        <div className="absolute top-16 md:top-20 right-4 md:right-8 z-30 bg-yellow-500/20 border border-yellow-500/50 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
-          <Lock className="w-3.5 h-3.5 text-yellow-400" />
-          <span className="text-xs text-yellow-300">Locked</span>
+        <div className="absolute top-16 md:top-20 right-4 md:right-8 z-30 bg-amber-500/15 border border-amber-500/40 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
+          <Lock className="w-3.5 h-3.5 text-amber-600" />
+          <span className="text-xs text-amber-600">Locked</span>
         </div>
       )}
 
@@ -613,8 +606,8 @@ export function RoomScreen() {
             <>
               <AlertDialogHeader>
                 <div className="flex items-center gap-3 mb-2">
-                  <div className="flex aspect-square size-10 items-center justify-center rounded-lg bg-gradient-to-br from-destructive to-orange-500">
-                    <MicOff className="size-5 text-white" />
+                  <div className="flex aspect-square size-10 items-center justify-center rounded-lg bg-destructive/10">
+                    <MicOff className="size-5 text-destructive" />
                   </div>
                 </div>
                 <AlertDialogTitle>Mute Everyone?</AlertDialogTitle>
@@ -640,8 +633,8 @@ export function RoomScreen() {
             <>
               <AlertDialogHeader>
                 <div className="flex items-center gap-3 mb-2">
-                  <div className="flex aspect-square size-10 items-center justify-center rounded-lg bg-gradient-to-br from-destructive to-orange-500">
-                    <DoorOpen className="size-5 text-white" />
+                  <div className="flex aspect-square size-10 items-center justify-center rounded-lg bg-destructive/10">
+                    <DoorOpen className="size-5 text-destructive" />
                   </div>
                 </div>
                 <AlertDialogTitle>Close Room?</AlertDialogTitle>
@@ -667,8 +660,8 @@ export function RoomScreen() {
             <>
               <AlertDialogHeader>
                 <div className="flex items-center gap-3 mb-2">
-                  <div className="flex aspect-square size-10 items-center justify-center rounded-lg bg-gradient-to-br from-accent to-yellow-500">
-                    <Crown className="size-5 text-accent-foreground" />
+                  <div className="flex aspect-square size-10 items-center justify-center rounded-lg bg-primary/10">
+                    <Crown className="size-5 text-primary" />
                   </div>
                 </div>
                 <AlertDialogTitle>Make Room Master?</AlertDialogTitle>
@@ -684,10 +677,7 @@ export function RoomScreen() {
                 <AlertDialogCancel onClick={() => setConfirmType(null)}>
                   Cancel
                 </AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={confirmMakeMaster}
-                  className="bg-accent text-accent-foreground hover:bg-accent/90"
-                >
+                <AlertDialogAction onClick={confirmMakeMaster}>
                   Make Master
                 </AlertDialogAction>
               </AlertDialogFooter>
@@ -698,8 +688,8 @@ export function RoomScreen() {
             <>
               <AlertDialogHeader>
                 <div className="flex items-center gap-3 mb-2">
-                  <div className="flex aspect-square size-10 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-secondary">
-                    <Mic className="size-5 text-accent-foreground" />
+                  <div className="flex aspect-square size-10 items-center justify-center rounded-lg bg-primary/10">
+                    <Mic className="size-5 text-primary" />
                   </div>
                 </div>
                 <AlertDialogTitle>Give Microphone?</AlertDialogTitle>
@@ -715,10 +705,7 @@ export function RoomScreen() {
                 <AlertDialogCancel onClick={() => setConfirmType(null)}>
                   Cancel
                 </AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={confirmGiveMic}
-                  className="bg-accent text-accent-foreground hover:bg-accent/90"
-                >
+                <AlertDialogAction onClick={confirmGiveMic}>
                   Give Mic
                 </AlertDialogAction>
               </AlertDialogFooter>

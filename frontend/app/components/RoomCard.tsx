@@ -1,8 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { Users } from "lucide-react";
-import { AudioWaveform } from "./AudioWaveform";
+import { Film, Users } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { Room } from "../lib/api";
 
@@ -17,70 +16,61 @@ export function RoomCard({ room, index, onJoin }: RoomCardProps) {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.1 + index * 0.05, duration: 0.3 }}
+      transition={{
+        type: "spring",
+        bounce: 0,
+        duration: 0.4,
+        delay: Math.min(index, 8) * 0.04,
+      }}
+      whileTap={{ scale: 0.98 }}
       onClick={onJoin}
-      className="relative group cursor-pointer"
+      className="group cursor-pointer rounded-xl border bg-card overflow-hidden transition-shadow duration-200 hover:shadow-[0_8px_32px_-8px_rgba(0,0,0,0.12)]"
     >
-      <div className="relative h-40 sm:h-44 md:h-48 lg:h-52 rounded-xl overflow-hidden border border-border hover:border-accent/40 transition-all">
-        {hasPoster && (
+      <div className="relative h-24 sm:h-28 md:h-32 bg-muted">
+        {hasPoster ? (
           <div
-            className="absolute inset-0 bg-cover bg-center"
+            className="absolute inset-0 bg-cover bg-center transition-transform duration-300 group-hover:scale-[1.02]"
             style={{ backgroundImage: `url(${room.image_url})` }}
           />
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <Film className="size-6 text-muted-foreground/60" />
+          </div>
         )}
-        <div className="absolute inset-0 bg-gradient-to-br from-secondary/50 via-background/70 to-primary/50" />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/30" />
 
-        <div className="relative z-10 h-full flex flex-col justify-between p-3 md:p-4">
-          <div className="flex items-start justify-between">
-            {room.is_live && (
-              <Badge
-                variant="destructive"
-                className="text-[10px] md:text-xs gap-1"
-              >
-                <div className="w-1.5 h-1.5 rounded-full bg-white" />
-                LIVE
+        <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3">
+          {room.is_live ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-2.5 py-1 text-[11px] font-medium text-foreground backdrop-blur-sm">
+              <span className="size-1.5 rounded-full bg-destructive" />
+              LIVE
+            </span>
+          ) : (
+            <span />
+          )}
+          <span className="inline-flex items-center gap-1 rounded-full bg-white/85 px-2.5 py-1 text-[11px] font-medium text-foreground backdrop-blur-sm">
+            <Users className="size-3 text-muted-foreground" />
+            {room.participant_count}
+          </span>
+        </div>
+      </div>
+
+      <div className="p-3.5 md:p-4">
+        <h3 className="text-sm font-medium text-foreground line-clamp-1">
+          {room.title}
+        </h3>
+        <div className="mt-2 flex flex-wrap gap-1">
+          {(room.genres && room.genres.length > 0
+            ? room.genres
+            : room.tags
+          )
+            .slice(0, 3)
+            .map((label, i) => (
+              <Badge key={i} variant="secondary" className="text-[10px]">
+                {label}
               </Badge>
-            )}
-            <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-background/60 border border-border">
-              <Users className="w-3 h-3 text-muted-foreground" />
-              <span className="text-[10px] md:text-xs text-foreground">
-                {room.participant_count}
-              </span>
-            </div>
-          </div>
-
-          <div>
-            <div className="mb-1.5 md:mb-2">
-              <AudioWaveform isActive={room.is_live} />
-            </div>
-            <h3 className="text-xs md:text-sm text-foreground mb-1.5 group-hover:text-accent transition-colors line-clamp-1">
-              {room.title}
-            </h3>
-            <div className="flex flex-wrap gap-1">
-              {room.genres && room.genres.length > 0
-                ? room.genres.slice(0, 3).map((genre, i) => (
-                    <Badge
-                      key={i}
-                      variant="secondary"
-                      className="text-[10px] md:text-xs"
-                    >
-                      {genre}
-                    </Badge>
-                  ))
-                : room.tags.slice(0, 3).map((tag, i) => (
-                    <Badge
-                      key={i}
-                      variant="secondary"
-                      className="text-[10px] md:text-xs"
-                    >
-                      {tag}
-                    </Badge>
-                  ))}
-            </div>
-          </div>
+            ))}
         </div>
       </div>
     </motion.div>
