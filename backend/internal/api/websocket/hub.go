@@ -4,17 +4,24 @@ import (
 	"context"
 	"encoding/json"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/nedo/cine-vibe-backend/internal/models"
+	"github.com/nedo/cine-vibe-backend/internal/rooms"
 	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
 )
 
+// masterLeaveGrace cushions a hard disconnect (refresh, flaky network): if the
+// host reconnects within this window the room stays open.
+const masterLeaveGrace = 3 * time.Second
+
 type Hub struct {
 	sync.RWMutex
-	Rooms map[string]map[*Client]bool
-	pg    *postgres.Store
-	chat  *ChatWriter
+	Rooms  map[string]map[*Client]bool
+	pg     *postgres.Store
+	chat   *ChatWriter
+	closer *rooms.Closer
 
 	Register   chan *Client
 	Unregister chan *Client
@@ -27,11 +34,12 @@ type RoomMessage struct {
 	Exclude string
 }
 
-func NewHub(pg *postgres.Store, chat *ChatWriter) *Hub {
+func NewHub(pg *postgres.Store, chat *ChatWriter, closer *rooms.Closer) *Hub {
 	return &Hub{
 		Rooms:      make(map[string]map[*Client]bool),
 		pg:         pg,
 		chat:       chat,
+		closer:     closer,
 		Register:   make(chan *Client),
 		Unregister: make(chan *Client),
 		Broadcast:  make(chan *RoomMessage, 256),
@@ -166,9 +174,9 @@ func (h *Hub) handleGiveMic(c *Client, msg models.WSMessage) {
 	h.Broadcast <- &RoomMessage{
 		RoomID: c.RoomID,
 		Message: map[string]interface{}{
-			"type":        "mic_granted",
-			"user_id":     targetID,
-			"by_user_id":  c.UserID,
+			"type":       "mic_granted",
+			"user_id":    targetID,
+			"by_user_id": c.UserID,
 		},
 	}
 }
@@ -194,9 +202,9 @@ func (h *Hub) handleTakeMic(c *Client, msg models.WSMessage) {
 	h.Broadcast <- &RoomMessage{
 		RoomID: c.RoomID,
 		Message: map[string]interface{}{
-			"type":        "mic_revoked",
-			"user_id":     targetID,
-			"by_user_id":  c.UserID,
+			"type":       "mic_revoked",
+			"user_id":    targetID,
+			"by_user_id": c.UserID,
 		},
 	}
 }
@@ -308,6 +316,46 @@ func (h *Hub) broadcastParticipantLeft(c *Client) {
 			"user_id": c.UserID,
 		},
 	}
+
+	// The host leaving ends the room. Explicit leaves close through the HTTP
+	// handler; this path covers a disconnected socket (closed tab, crashed
+	// browser) after a short grace so a refresh can reconnect first.
+	room, err := h.pg.Rooms.FindByID(ctx, roomUID)
+	if err != nil || !room.IsLive || room.CreatorID != userUID {
+		return
+	}
+
+	go h.closeWhenMasterGone(roomUID, userUID)
+}
+
+func (h *Hub) closeWhenMasterGone(roomID, masterID uuid.UUID) {
+	time.Sleep(masterLeaveGrace)
+
+	if h.hasUserClient(roomID.String(), masterID.String()) {
+		return // reconnected in time, the room lives on
+	}
+
+	closed, err := h.closer.Close(context.Background(), roomID)
+	if err != nil || !closed {
+		return
+	}
+
+	h.Broadcast <- &RoomMessage{
+		RoomID:  roomID.String(),
+		Message: rooms.ClosedEvent(rooms.ReasonMasterLeft, "The room is now closed."),
+	}
+}
+
+func (h *Hub) hasUserClient(roomID, userID string) bool {
+	h.RLock()
+	defer h.RUnlock()
+
+	for client := range h.Rooms[roomID] {
+		if client.UserID == userID {
+			return true
+		}
+	}
+	return false
 }
 
 func (h *Hub) buildRoomState(roomUID uuid.UUID) *models.RoomState {

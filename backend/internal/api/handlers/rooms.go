@@ -9,6 +9,7 @@ import (
 	"github.com/nedo/cine-vibe-backend/config"
 	"github.com/nedo/cine-vibe-backend/internal/api/middleware"
 	"github.com/nedo/cine-vibe-backend/internal/models"
+	"github.com/nedo/cine-vibe-backend/internal/rooms"
 	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
 	"github.com/nedo/cine-vibe-backend/internal/store/redis"
 	"github.com/nedo/cine-vibe-backend/internal/tmdb"
@@ -16,15 +17,22 @@ import (
 	"github.com/nedo/cine-vibe-backend/pkg/httpx"
 )
 
-type RoomHandler struct {
-	cfg  *config.Config
-	pg   *postgres.Store
-	chat *redis.ChatStore
-	lk   *webrtc.LiveKitService
+// RoomBroadcaster pushes events to the websocket clients of a room.
+type RoomBroadcaster interface {
+	BroadcastRoom(roomID, excludeUserID string, message any)
 }
 
-func NewRoomHandler(cfg *config.Config, pg *postgres.Store, chat *redis.ChatStore, lk *webrtc.LiveKitService) *RoomHandler {
-	return &RoomHandler{cfg: cfg, pg: pg, chat: chat, lk: lk}
+type RoomHandler struct {
+	cfg    *config.Config
+	pg     *postgres.Store
+	chat   *redis.ChatStore
+	lk     *webrtc.LiveKitService
+	closer *rooms.Closer
+	events RoomBroadcaster
+}
+
+func NewRoomHandler(cfg *config.Config, pg *postgres.Store, chat *redis.ChatStore, lk *webrtc.LiveKitService, closer *rooms.Closer, events RoomBroadcaster) *RoomHandler {
+	return &RoomHandler{cfg: cfg, pg: pg, chat: chat, lk: lk, closer: closer, events: events}
 }
 
 func (h *RoomHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -182,8 +190,20 @@ func (h *RoomHandler) Leave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user := middleware.UserFrom(r)
+	room, roomErr := h.pg.Rooms.FindByID(r.Context(), id)
+
 	h.pg.Presence.RemoveParticipant(r.Context(), id, user.ID)
 	h.pg.Presence.ClearUserPresence(r.Context(), user.ID)
+
+	// The room belongs to its master: when the host leaves, it ends for
+	// everyone. The closer reports false when a disconnect path got there
+	// first, so the notice goes out exactly once.
+	if roomErr == nil && room.CreatorID == user.ID {
+		if closed, err := h.closer.Close(r.Context(), id); err == nil && closed {
+			h.events.BroadcastRoom(id.String(), user.ID.String(),
+				rooms.ClosedEvent(rooms.ReasonMasterLeft, "The room is now closed."))
+		}
+	}
 
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"message": "left"})
 }
@@ -258,15 +278,15 @@ func (h *RoomHandler) Close(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.pg.Rooms.SetLive(r.Context(), id, false)
-
-	participants, _ := h.pg.Presence.GetParticipants(r.Context(), id)
-	for _, p := range participants {
-		h.pg.Presence.ClearUserPresence(r.Context(), p.UserID)
+	closed, err := h.closer.Close(r.Context(), id)
+	if err != nil {
+		httpx.WriteJSON(w, http.StatusInternalServerError, models.ErrorResponse{Error: "close_failed"})
+		return
 	}
-
-	h.pg.Presence.DeleteRoom(r.Context(), id)
-	h.chat.Clear(r.Context(), id)
+	if closed {
+		h.events.BroadcastRoom(id.String(), user.ID.String(),
+			rooms.ClosedEvent(rooms.ReasonClosed, "The host closed the room."))
+	}
 
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"message": "room closed"})
 }

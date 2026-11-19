@@ -8,6 +8,7 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/nedo/cine-vibe-backend/internal/api/middleware"
 	"github.com/nedo/cine-vibe-backend/internal/models"
+	"github.com/nedo/cine-vibe-backend/internal/rooms"
 	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
 	"github.com/nedo/cine-vibe-backend/internal/store/redis"
 	"github.com/nedo/cine-vibe-backend/pkg/httpx"
@@ -26,12 +27,22 @@ type WSHandler struct {
 	pg  *postgres.Store
 }
 
-func NewWSHandler(pg *postgres.Store, chat *redis.Store) *WSHandler {
+func NewWSHandler(pg *postgres.Store, chat *redis.Store, closer *rooms.Closer) *WSHandler {
 	writer := NewChatWriter(chat.Chat)
 	go writer.Run()
-	hub := NewHub(pg, writer)
+	hub := NewHub(pg, writer, closer)
 	go hub.Run()
 	return &WSHandler{hub: hub, pg: pg}
+}
+
+// BroadcastRoom delivers an event to the room's connected clients, skipping
+// the client whose user id is excluded (usually the host who triggered it).
+func (h *WSHandler) BroadcastRoom(roomID, excludeUserID string, message any) {
+	h.hub.Broadcast <- &RoomMessage{
+		RoomID:  roomID,
+		Message: message,
+		Exclude: excludeUserID,
+	}
 }
 
 func (h *WSHandler) HandleRoom(w http.ResponseWriter, r *http.Request) {

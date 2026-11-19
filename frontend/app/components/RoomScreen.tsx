@@ -4,6 +4,7 @@ import {
   Lock, Unlock, DoorOpen, Crown, MessageSquare, Send, X,
 } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { toast } from "sonner";
 import { ParticipantCard } from "./ParticipantCard";
 import { api, Room, Participant, ChatMessage, tmdbPoster } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
@@ -28,6 +29,7 @@ const WS_BASE = API_URL.replace(/^http/, "ws");
 type ConfirmType =
   | "take_all_mics"
   | "close_room"
+  | "leave_room"
   | "make_master"
   | "give_mic"
   | null;
@@ -162,9 +164,17 @@ export function RoomScreen() {
           setIsMaster((msg.new_role as string) === "master");
         }
         break;
-      case "room_closed":
-        navigate("/dashboard");
+      case "room_closed": {
+        const reason = (msg.reason as string) || "closed";
+        const message = (msg.message as string) || "The room is now closed.";
+        toast(reason === "master_left" ? "The host left the room" : "Room closed", {
+          description:
+            reason === "master_left" ? "The room is now closed." : message,
+          duration: 6000,
+        });
+        window.setTimeout(() => navigate("/dashboard"), 500);
         break;
+      }
       case "chat": {
         const chat = (msg as { message?: ChatMessage }).message;
         if (chat) {
@@ -632,7 +642,7 @@ export function RoomScreen() {
 
             <Button
               variant="destructive"
-              onClick={handleLeave}
+              onClick={() => (isMaster ? setConfirmType("leave_room") : handleLeave())}
               className="rounded-full"
             >
               Leave
@@ -769,6 +779,34 @@ export function RoomScreen() {
                   className="bg-destructive hover:bg-destructive/90"
                 >
                   Mute All
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </>
+          )}
+
+          {confirmType === "leave_room" && (
+            <>
+              <AlertDialogHeader>
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="flex aspect-square size-10 items-center justify-center rounded-lg bg-destructive/10">
+                    <DoorOpen className="size-5 text-destructive" />
+                  </div>
+                </div>
+                <AlertDialogTitle>Leave Room?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  You&apos;re the host. Leaving closes the room for all{" "}
+                  {participants.length} participants.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setConfirmType(null)}>
+                  Cancel
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={handleLeave}
+                  className="bg-destructive hover:bg-destructive/90"
+                >
+                  Leave and Close
                 </AlertDialogAction>
               </AlertDialogFooter>
             </>

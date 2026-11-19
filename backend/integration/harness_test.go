@@ -125,6 +125,12 @@ func newTestEnv(t *testing.T) *testEnv {
 	}
 	t.Cleanup(func() { pg.Close() })
 
+	// Rate limits are infrastructure state, not domain data: give every test a
+	// clean window so test order and run frequency cannot trip production limits.
+	if _, err := pg.Pool.Exec(context.Background(), "DELETE FROM rate_limits"); err != nil {
+		t.Fatalf("reset rate limits: %v", err)
+	}
+
 	rd, err := redis.New(context.Background(), cfg.Redis.Addr, cfg.Redis.Password)
 	if err != nil {
 		t.Fatalf("connect test redis: %v", err)

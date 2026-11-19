@@ -164,6 +164,21 @@ func (s *RoomStore) SetLive(ctx context.Context, id uuid.UUID, live bool) error 
 	return err
 }
 
+// SetClosed ends a live room and reports whether it changed. The conditional
+// update makes closing idempotent when the HTTP leave path and a websocket
+// disconnect race each other.
+func (s *RoomStore) SetClosed(ctx context.Context, id uuid.UUID) (bool, error) {
+	tag, err := s.pool.Exec(ctx,
+		`UPDATE rooms SET is_live = false, started_at = NULL, ended_at = now()
+		 WHERE id = $1 AND is_live = true`,
+		id,
+	)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
 func (s *RoomStore) SetLocked(ctx context.Context, id uuid.UUID, locked bool) error {
 	_, err := s.pool.Exec(ctx, `UPDATE rooms SET is_locked = $2 WHERE id = $1`, id, locked)
 	return err

@@ -6,7 +6,7 @@
 [![Docker Hub backend](https://img.shields.io/docker/pulls/unedotamps/cinevibe-backend?logo=docker&label=backend)](https://hub.docker.com/r/unedotamps/cinevibe-backend)
 [![Docker Hub frontend](https://img.shields.io/docker/pulls/unedotamps/cinevibe-frontend?logo=docker&label=frontend)](https://hub.docker.com/r/unedotamps/cinevibe-frontend)
 
-Cinevibe is a voice-based social club for cinephiles. Each room is a live audio conversation anchored to a film: a master opens the room, speakers talk, and listeners raise a hand to speak.
+Cinevibe is a voice-based social club for cinephiles. Each room is a live audio conversation anchored to a film: a master opens the room, speakers talk, and listeners raise a hand to speak. When the master leaves, the room closes for everyone.
 
 ## Run the app
 
