@@ -12,7 +12,7 @@ import (
 )
 
 // readUntilWithin waits for a websocket message of wantType, allowing longer
-// than the shared 3s reader because the disconnect path waits out the grace.
+// than the shared 3s reader because the empty-room path waits out its grace.
 func readUntilWithin(t *testing.T, conn *websocket.Conn, wantType string, timeout time.Duration) map[string]any {
 	t.Helper()
 
@@ -35,28 +35,22 @@ func readUntilWithin(t *testing.T, conn *websocket.Conn, wantType string, timeou
 	}
 }
 
-// readFor drains messages until the window closes, then returns what arrived.
-func readFor(t *testing.T, conn *websocket.Conn, window time.Duration) []map[string]any {
+func waitForChatCount(t *testing.T, e *testEnv, token, roomID string, want int) {
 	t.Helper()
 
-	var messages []map[string]any
-	deadline := time.Now().Add(window)
-	_ = conn.SetReadDeadline(deadline)
-	for {
-		_, data, err := conn.ReadMessage()
-		if err != nil {
-			return messages
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if len(e.chatHistory(token, roomID, "").Messages) == want {
+			return
 		}
-		var msg map[string]any
-		if err := json.Unmarshal(data, &msg); err == nil {
-			messages = append(messages, msg)
-		}
+		time.Sleep(50 * time.Millisecond)
 	}
+	t.Fatalf("chat count never reached %d", want)
 }
 
-// TestMasterLeaveClosesRoom pins the explicit path: the host's Leave ends the
-// room, clears its chat history, and tells everyone else why.
-func TestMasterLeaveClosesRoom(t *testing.T) {
+// TestMasterLeaveKeepsRoomOpen: the host walking out no longer ends the
+// conversation; everybody else gets a heads-up and keeps talking.
+func TestMasterLeaveKeepsRoomOpen(t *testing.T) {
 	e := newTestEnv(t)
 	master := e.loginAs("one")
 	listener := e.loginAs("two")
@@ -74,46 +68,194 @@ func TestMasterLeaveClosesRoom(t *testing.T) {
 	readUntil(t, connMaster, "room_state")
 	readUntil(t, connListener, "room_state")
 
-	// Leave a chat message behind so the close can prove it was cleared.
+	// Leave something in the chat so the room proving it survived is real.
 	if err := connListener.WriteJSON(map[string]any{
 		"type":    "chat_message",
-		"payload": map[string]any{"content": "see you"},
+		"payload": map[string]any{"content": "keep talking"},
 	}); err != nil {
 		t.Fatalf("write chat_message: %v", err)
 	}
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) {
-		if len(e.chatHistory(listener, room.ID, "").Messages) == 1 {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
+	waitForChatCount(t, e, listener, room.ID, 1)
+
+	if status, body := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/leave", master, nil); status != http.StatusOK {
+		t.Fatalf("host leave = %d, body: %s", status, body)
+	}
+
+	// The room announces the host's departure without closing.
+	event := readUntilWithin(t, connListener, "master_left", 3*time.Second)
+	if message, _ := event["message"].(string); message == "" {
+		t.Errorf("master_left carries no message: %v", event)
+	}
+
+	if got := e.room(listener, room.ID); !got.IsLive {
+		t.Error("room closed even though a listener was still present")
 	}
 	if history := e.chatHistory(listener, room.ID, ""); len(history.Messages) != 1 {
-		t.Fatalf("chat before close = %d messages, want 1", len(history.Messages))
+		t.Errorf("chat after host left = %d messages, want 1", len(history.Messages))
+	}
+
+	// The listener is still a participant and can keep chatting.
+	if err := connListener.WriteJSON(map[string]any{
+		"type":    "chat_message",
+		"payload": map[string]any{"content": "still here"},
+	}); err != nil {
+		t.Fatalf("write second chat_message: %v", err)
+	}
+	waitForChatCount(t, e, listener, room.ID, 2)
+}
+
+// TestSoloMasterLeaveClosesRoom: nobody remains, so the room ends.
+func TestSoloMasterLeaveClosesRoom(t *testing.T) {
+	e := newTestEnv(t)
+	master := e.loginAs("one")
+	other := e.loginAs("two")
+
+	room := e.createRoom(master, "solo-host-room")
+	if status, body := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/join", master, nil); status != http.StatusOK {
+		t.Fatalf("host join = %d, body: %s", status, body)
 	}
 
 	if status, body := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/leave", master, nil); status != http.StatusOK {
 		t.Fatalf("host leave = %d, body: %s", status, body)
 	}
 
-	event := readUntilWithin(t, connListener, "room_closed", 3*time.Second)
-	if event["reason"] != "master_left" {
-		t.Errorf("room_closed reason = %v, want master_left", event["reason"])
+	if got := e.room(master, room.ID); got.IsLive {
+		t.Error("empty room is still live after the host left")
 	}
-	if message, _ := event["message"].(string); message == "" {
-		t.Errorf("room_closed carries no message: %v", event)
+	if status, _ := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/join", other, nil); status != http.StatusForbidden {
+		t.Errorf("join after empty-close = %d, want 403", status)
+	}
+}
+
+// TestLastParticipantClosesRoom: the host leaves first, the last listener
+// later, and that final exit ends the room and its chat history.
+func TestLastParticipantClosesRoom(t *testing.T) {
+	e := newTestEnv(t)
+	master := e.loginAs("one")
+	listener := e.loginAs("two")
+
+	room := e.createRoom(master, "last-person-room")
+	if status, body := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/join", master, nil); status != http.StatusOK {
+		t.Fatalf("host join = %d, body: %s", status, body)
+	}
+	if status, body := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/join", listener, nil); status != http.StatusOK {
+		t.Fatalf("listener join = %d, body: %s", status, body)
+	}
+
+	connListener := dialWS(t, e.server.URL, room.ID, listener)
+	readUntil(t, connListener, "room_state")
+	if err := connListener.WriteJSON(map[string]any{
+		"type":    "chat_message",
+		"payload": map[string]any{"content": "last words"},
+	}); err != nil {
+		t.Fatalf("write chat_message: %v", err)
+	}
+	waitForChatCount(t, e, listener, room.ID, 1)
+
+	if status, body := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/leave", master, nil); status != http.StatusOK {
+		t.Fatalf("host leave = %d, body: %s", status, body)
+	}
+	if got := e.room(listener, room.ID); !got.IsLive {
+		t.Fatal("room closed while the listener was still present")
+	}
+
+	if status, body := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/leave", listener, nil); status != http.StatusOK {
+		t.Fatalf("listener leave = %d, body: %s", status, body)
 	}
 
 	if got := e.room(listener, room.ID); got.IsLive {
-		t.Error("room is still live after the host left")
+		t.Error("room is still live after the last participant left")
 	}
 	if history := e.chatHistory(listener, room.ID, ""); len(history.Messages) != 0 {
-		t.Errorf("chat after close = %d messages, want 0", len(history.Messages))
+		t.Errorf("chat after empty-close = %d messages, want 0", len(history.Messages))
+	}
+}
+
+// TestMasterDisconnectKeepsRoomOpen: a socket drop is a leave too, and it
+// must not end a room that still has people in it.
+func TestMasterDisconnectKeepsRoomOpen(t *testing.T) {
+	e := newTestEnv(t)
+	master := e.loginAs("one")
+	listener := e.loginAs("two")
+
+	room := e.createRoom(master, "host-drop-room")
+	if status, body := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/join", master, nil); status != http.StatusOK {
+		t.Fatalf("host join = %d, body: %s", status, body)
+	}
+	if status, body := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/join", listener, nil); status != http.StatusOK {
+		t.Fatalf("listener join = %d, body: %s", status, body)
 	}
 
-	// A late listener can no longer join the closed room.
-	if status, _ := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/join", listener, nil); status != http.StatusForbidden {
-		t.Errorf("join after close = %d, want 403", status)
+	connMaster := dialWS(t, e.server.URL, room.ID, master)
+	connListener := dialWS(t, e.server.URL, room.ID, listener)
+	readUntil(t, connMaster, "room_state")
+	readUntil(t, connListener, "room_state")
+
+	connMaster.Close()
+
+	// The listener hears about it immediately, not after the empty grace.
+	event := readUntilWithin(t, connListener, "master_left", 3*time.Second)
+	if message, _ := event["message"].(string); message == "" {
+		t.Errorf("master_left carries no message: %v", event)
+	}
+
+	time.Sleep(4 * time.Second)
+	if got := e.room(listener, room.ID); !got.IsLive {
+		t.Error("room closed after the host disconnected while a listener stayed")
+	}
+}
+
+// TestEmptyRoomDisconnectClosesRoom: a room with nobody left closes once the
+// reconnect window passes.
+func TestEmptyRoomDisconnectClosesRoom(t *testing.T) {
+	e := newTestEnv(t)
+	master := e.loginAs("one")
+
+	room := e.createRoom(master, "empty-drop-room")
+	if status, body := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/join", master, nil); status != http.StatusOK {
+		t.Fatalf("host join = %d, body: %s", status, body)
+	}
+
+	connMaster := dialWS(t, e.server.URL, room.ID, master)
+	readUntil(t, connMaster, "room_state")
+	connMaster.Close()
+
+	deadline := time.Now().Add(8 * time.Second)
+	for time.Now().Before(deadline) {
+		if !e.room(master, room.ID).IsLive {
+			return
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	t.Fatal("empty room stayed live after the last socket disconnected")
+}
+
+// TestEmptyRoomReconnectKeepsOpen: refreshing a room you are alone in must
+// not close it.
+func TestEmptyRoomReconnectKeepsOpen(t *testing.T) {
+	e := newTestEnv(t)
+	master := e.loginAs("one")
+
+	room := e.createRoom(master, "refresh-room")
+	if status, body := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/join", master, nil); status != http.StatusOK {
+		t.Fatalf("host join = %d, body: %s", status, body)
+	}
+
+	connMaster := dialWS(t, e.server.URL, room.ID, master)
+	readUntil(t, connMaster, "room_state")
+	connMaster.Close()
+
+	// Rejoin well inside the grace window, like a page refresh does.
+	time.Sleep(500 * time.Millisecond)
+	if status, body := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/join", master, nil); status != http.StatusOK {
+		t.Fatalf("host rejoin = %d, body: %s", status, body)
+	}
+	reconnected := dialWS(t, e.server.URL, room.ID, master)
+	readUntil(t, reconnected, "room_state")
+
+	time.Sleep(4 * time.Second)
+	if got := e.room(master, room.ID); !got.IsLive {
+		t.Fatal("room closed even though a participant reconnected in time")
 	}
 }
 
@@ -150,79 +292,5 @@ func TestCloseRoomNotifiesParticipants(t *testing.T) {
 	}
 	if got := e.room(listener, room.ID); got.IsLive {
 		t.Error("room is still live after being closed")
-	}
-}
-
-// TestMasterDisconnectClosesRoom covers the other exit: closing the tab ends
-// the room once the reconnect grace runs out.
-func TestMasterDisconnectClosesRoom(t *testing.T) {
-	e := newTestEnv(t)
-	master := e.loginAs("one")
-	listener := e.loginAs("two")
-
-	room := e.createRoom(master, "host-drop-room")
-	if status, body := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/join", master, nil); status != http.StatusOK {
-		t.Fatalf("host join = %d, body: %s", status, body)
-	}
-	if status, body := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/join", listener, nil); status != http.StatusOK {
-		t.Fatalf("listener join = %d, body: %s", status, body)
-	}
-
-	connMaster := dialWS(t, e.server.URL, room.ID, master)
-	connListener := dialWS(t, e.server.URL, room.ID, listener)
-	readUntil(t, connMaster, "room_state")
-	readUntil(t, connListener, "room_state")
-
-	connMaster.Close()
-
-	event := readUntilWithin(t, connListener, "room_closed", 8*time.Second)
-	if event["reason"] != "master_left" {
-		t.Errorf("room_closed reason = %v, want master_left", event["reason"])
-	}
-	if got := e.room(listener, room.ID); got.IsLive {
-		t.Error("room is still live after the host disconnected")
-	}
-}
-
-// TestMasterReconnectKeepsRoomOpen pins the grace period: a refresh or a
-// flaky connection must not end the room for everyone.
-func TestMasterReconnectKeepsRoomOpen(t *testing.T) {
-	e := newTestEnv(t)
-	master := e.loginAs("one")
-	listener := e.loginAs("two")
-
-	room := e.createRoom(master, "host-refresh-room")
-	if status, body := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/join", master, nil); status != http.StatusOK {
-		t.Fatalf("host join = %d, body: %s", status, body)
-	}
-	if status, body := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/join", listener, nil); status != http.StatusOK {
-		t.Fatalf("listener join = %d, body: %s", status, body)
-	}
-
-	connMaster := dialWS(t, e.server.URL, room.ID, master)
-	connListener := dialWS(t, e.server.URL, room.ID, listener)
-	readUntil(t, connMaster, "room_state")
-	readUntil(t, connListener, "room_state")
-
-	// The host's socket drops and comes back well inside the grace window.
-	connMaster.Close()
-	time.Sleep(500 * time.Millisecond)
-
-	if status, body := e.request(http.MethodPost, "/api/rooms/"+room.ID+"/join", master, nil); status != http.StatusOK {
-		t.Fatalf("host rejoin = %d, body: %s", status, body)
-	}
-	reconnected := dialWS(t, e.server.URL, room.ID, master)
-	readUntil(t, reconnected, "room_state")
-
-	// Past the grace window the room must still be live.
-	time.Sleep(4 * time.Second)
-	if got := e.room(listener, room.ID); !got.IsLive {
-		t.Fatal("room closed even though the host reconnected in time")
-	}
-
-	for _, msg := range readFor(t, connListener, 300*time.Millisecond) {
-		if msg["type"] == "room_closed" {
-			t.Fatalf("listener received room_closed after a reconnect: %v", msg)
-		}
 	}
 }

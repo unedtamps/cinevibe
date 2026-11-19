@@ -195,13 +195,14 @@ func (h *RoomHandler) Leave(w http.ResponseWriter, r *http.Request) {
 	h.pg.Presence.RemoveParticipant(r.Context(), id, user.ID)
 	h.pg.Presence.ClearUserPresence(r.Context(), user.ID)
 
-	// The room belongs to its master: when the host leaves, it ends for
-	// everyone. The closer reports false when a disconnect path got there
-	// first, so the notice goes out exactly once.
-	if roomErr == nil && room.CreatorID == user.ID {
-		if closed, err := h.closer.Close(r.Context(), id); err == nil && closed {
-			h.events.BroadcastRoom(id.String(), user.ID.String(),
-				rooms.ClosedEvent(rooms.ReasonMasterLeft, "The room is now closed."))
+	// The room outlives its host: leaving only ends it when nobody remains.
+	if roomErr == nil && room.IsLive {
+		if count, err := h.pg.Presence.GetParticipantCount(r.Context(), id); err == nil {
+			if count == 0 {
+				_, _ = h.closer.Close(r.Context(), id)
+			} else if room.CreatorID == user.ID {
+				h.events.BroadcastRoom(id.String(), user.ID.String(), rooms.MasterLeftEvent())
+			}
 		}
 	}
 

@@ -12,8 +12,7 @@ import (
 
 // Reasons carried by the room_closed websocket event.
 const (
-	ReasonMasterLeft = "master_left"
-	ReasonClosed     = "closed"
+	ReasonClosed = "closed"
 )
 
 // ClosedEvent is the websocket payload that tells clients why the room ended.
@@ -22,6 +21,14 @@ func ClosedEvent(reason, message string) map[string]any {
 		"type":    "room_closed",
 		"reason":  reason,
 		"message": message,
+	}
+}
+
+// MasterLeftEvent tells the room its host walked out while it stays open.
+func MasterLeftEvent() map[string]any {
+	return map[string]any{
+		"type":    "master_left",
+		"message": "The room is still open.",
 	}
 }
 

@@ -12,9 +12,9 @@ import (
 	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
 )
 
-// masterLeaveGrace cushions a hard disconnect (refresh, flaky network): if the
-// host reconnects within this window the room stays open.
-const masterLeaveGrace = 3 * time.Second
+// emptyRoomGrace cushions a hard disconnect (refresh, flaky network): an
+// empty room only closes if nobody rejoins within this window.
+const emptyRoomGrace = 3 * time.Second
 
 type Hub struct {
 	sync.RWMutex
@@ -306,6 +306,13 @@ func (h *Hub) broadcastParticipantJoined(c *Client) {
 func (h *Hub) broadcastParticipantLeft(c *Client) {
 	roomUID, userUID := parseUUIDs(c)
 	ctx := context.Background()
+
+	// A dropped socket and an explicit HTTP leave both end up here. Presence
+	// still holding the user means this is a live departure; the HTTP path
+	// removed presence first and already sent its own notice.
+	_, presenceErr := h.pg.Rooms.GetParticipantRole(ctx, roomUID, userUID)
+	wasParticipant := presenceErr == nil
+
 	h.pg.Presence.RemoveParticipant(ctx, roomUID, userUID)
 	h.pg.Presence.ClearUserPresence(ctx, userUID)
 
@@ -317,45 +324,40 @@ func (h *Hub) broadcastParticipantLeft(c *Client) {
 		},
 	}
 
-	// The host leaving ends the room. Explicit leaves close through the HTTP
-	// handler; this path covers a disconnected socket (closed tab, crashed
-	// browser) after a short grace so a refresh can reconnect first.
 	room, err := h.pg.Rooms.FindByID(ctx, roomUID)
-	if err != nil || !room.IsLive || room.CreatorID != userUID {
+	if err != nil || !room.IsLive {
 		return
 	}
 
-	go h.closeWhenMasterGone(roomUID, userUID)
-}
-
-func (h *Hub) closeWhenMasterGone(roomID, masterID uuid.UUID) {
-	time.Sleep(masterLeaveGrace)
-
-	if h.hasUserClient(roomID.String(), masterID.String()) {
-		return // reconnected in time, the room lives on
-	}
-
-	closed, err := h.closer.Close(context.Background(), roomID)
-	if err != nil || !closed {
+	count, err := h.pg.Presence.GetParticipantCount(ctx, roomUID)
+	if err != nil {
 		return
 	}
 
-	h.Broadcast <- &RoomMessage{
-		RoomID:  roomID.String(),
-		Message: rooms.ClosedEvent(rooms.ReasonMasterLeft, "The room is now closed."),
+	// An empty room has nobody left to talk to; close it once the reconnect
+	// window passes so a refresh does not end it.
+	if count == 0 {
+		go h.closeWhenEmpty(roomUID)
+		return
 	}
-}
 
-func (h *Hub) hasUserClient(roomID, userID string) bool {
-	h.RLock()
-	defer h.RUnlock()
-
-	for client := range h.Rooms[roomID] {
-		if client.UserID == userID {
-			return true
+	if wasParticipant && room.CreatorID == userUID {
+		h.Broadcast <- &RoomMessage{
+			RoomID:  c.RoomID,
+			Message: rooms.MasterLeftEvent(),
 		}
 	}
-	return false
+}
+
+func (h *Hub) closeWhenEmpty(roomID uuid.UUID) {
+	time.Sleep(emptyRoomGrace)
+
+	count, err := h.pg.Presence.GetParticipantCount(context.Background(), roomID)
+	if err != nil || count > 0 {
+		return // someone rejoined, the room lives on
+	}
+
+	_, _ = h.closer.Close(context.Background(), roomID)
 }
 
 func (h *Hub) buildRoomState(roomUID uuid.UUID) *models.RoomState {
