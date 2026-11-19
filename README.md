@@ -18,7 +18,7 @@ Cinevibe is a voice-based social club for cinephiles. Each room is a live audio 
 You need Go 1.24+, Node.js 20+, Docker, and the [Infisical CLI](https://infisical.com/docs/cli/overview) logged in to the project's `dev` environment.
 
 ```bash
-make infra-up        # start Postgres and LiveKit
+make infra-up        # start Postgres, Redis, and LiveKit
 make dev-backend     # backend on :8999, migrations run on boot
 ```
 
@@ -44,6 +44,7 @@ Every variable lives in the Infisical `dev` environment. `.env.example` document
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` | Google sign-in                                                                                                                                                               |
 | `DATABASE_URL`                                                    | Postgres DSN. Migrations run at startup.                                                                                                                                     |
+| `REDIS_ADDR`, `REDIS_PASSWORD`                                    | Chat history store. History is deleted when the room closes; a 24-hour expiry sweeps abandoned rooms.                                                                        |
 | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`                           | LiveKit credentials. The compose service and the backend read the same pair, so the tokens the backend mints are always accepted. The secret must be at least 32 characters. |
 | `NEXT_PUBLIC_LIVEKIT_URL`                                         | `ws://localhost:7880` locally. Set it to the `wss://` URL of [LiveKit Cloud](https://livekit.io) in production.                                                              |
 | `TMDB_API_KEY`                                                    | Movie search. Used by the backend proxy only, never sent to the browser.                                                                                                     |
@@ -53,11 +54,11 @@ Every variable lives in the Infisical `dev` environment. `.env.example` document
 Both suites run against their own containers and a stub for Google and TMDB, so nothing touches your dev data or the network.
 
 ```bash
-make test-integration   # router in-process, Postgres on :5433
+make test-integration   # router in-process, Postgres on :5433, Redis on :6380
 make test-e2e           # full stack on :8998, torn down after the run
 ```
 
-The integration tests cover login, the room lifecycle and its join gates, WebSocket roles, and movie search. They also pin the HTTP boundary: CORS, the exact 404 text, the trailing-slash redirect, and the 401 shape. The e2e tests hit the real HTTP and WebSocket surface with the backend running in Docker.
+The integration tests cover login, the room lifecycle and its join gates, WebSocket roles, chat delivery and history, and movie search. They also pin the HTTP boundary: CORS, the exact 404 text, the trailing-slash redirect, and the 401 shape. The e2e tests hit the real HTTP and WebSocket surface with the backend running in Docker.
 
 ## Repository layout
 
@@ -66,7 +67,7 @@ backend/
   cmd/server/           # entrypoint
   config/               # env-driven config
   internal/api/         # routes, middleware, websocket
-  internal/store/       # Postgres store and embedded migrations
+  internal/store/       # Postgres store, embedded migrations, Redis chat store
   internal/oauth/       # Google OAuth
   internal/tmdb/        # movie search proxy
   internal/webrtc/      # LiveKit tokens
@@ -80,11 +81,21 @@ Makefile
 
 ## Stack
 
-| Layer    | Tech                                                                                |
-| -------- | ----------------------------------------------------------------------------------- |
-| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Motion, livekit-client |
-| Backend  | Go 1.24, chi, gorilla/websocket, pgx/v5, golang-migrate/v4, livekit/protocol        |
-| Storage  | PostgreSQL 17                                                                       |
-| WebRTC   | LiveKit                                                                             |
-| Auth     | Google OAuth 2.0                                                                    |
-| Movies   | TMDB, proxied by the backend                                                        |
+| Layer        | Tech                                                                                |
+| ------------ | ----------------------------------------------------------------------------------- |
+| Frontend     | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Motion, livekit-client |
+| <<<<<<< HEAD |
+| Backend      | Go 1.24, chi, gorilla/websocket, pgx/v5, golang-migrate/v4, livekit/protocol        |
+| Storage      | PostgreSQL 17                                                                       |
+| WebRTC       | LiveKit                                                                             |
+| Auth         | Google OAuth 2.0                                                                    |
+| Movies       | TMDB, proxied by the backend                                                        |
+| =======      |
+| Backend      | Go 1.24, chi, gorilla/websocket, pgx/v5, golang-migrate/v4, livekit/protocol        |
+| Storage      | PostgreSQL 17                                                                       |
+| Chat         | Redis 8.6, deleted when the room closes                                             |
+| WebRTC       | LiveKit                                                                             |
+| Auth         | Google OAuth 2.0                                                                    |
+| Movies       | TMDB, proxied by the backend                                                        |
+
+> > > > > > > 6940032 (docs: document the chat store)
