@@ -13,7 +13,7 @@ Cinevibe is a voice-based social club for cinephiles. Each room is a live audio 
 You need Go 1.24+, Node.js 22+, Docker, and the [Infisical CLI](https://infisical.com/docs/cli/overview) logged in to the project's `dev` environment.
 
 ```bash
-make infra-up        # start Postgres, Redis, and LiveKit
+make infra-up        # start Postgres and LiveKit
 make dev-backend     # backend on :8999, migrations run on boot
 ```
 
@@ -38,8 +38,7 @@ Every variable lives in the Infisical `dev` environment. `.env.example` document
 | Variables | What they do |
 |-----------|--------------|
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` | Google sign-in |
-| `DATABASE_URL` | Postgres DSN. Migrations run at startup. |
-| `REDIS_ADDR`, `REDIS_PASSWORD` | Chat history store. History is deleted when the room closes; a 24-hour expiry sweeps abandoned rooms. |
+| `DATABASE_URL` | Postgres DSN. Migrations run at startup. Stores users, sessions, rooms, presence, rate limits, and ephemeral chat history (deleted on room close, 24h sliding expiry). |
 | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit credentials. The compose service and the backend read the same pair, so the tokens the backend mints are always accepted. The secret must be at least 32 characters. |
 | `VITE_API_URL`, `VITE_LIVEKIT_URL` | Frontend URLs, inlined at build time. The API points at the backend; LiveKit is `ws://localhost:7880` locally. Set it to the `wss://` URL of [LiveKit Cloud](https://livekit.io) in production. |
 | `TMDB_API_KEY` | Movie search. Used by the backend proxy only, never sent to the browser. |
@@ -49,7 +48,7 @@ Every variable lives in the Infisical `dev` environment. `.env.example` document
 Both suites run against their own containers and a stub for Google and TMDB, so nothing touches your dev data or the network.
 
 ```bash
-make test-integration   # router in-process, Postgres on :5433, Redis on :6380
+make test-integration   # router in-process, Postgres on :5433
 make test-e2e           # full stack on :8998, torn down after the run
 ```
 
@@ -62,7 +61,7 @@ backend/
   cmd/server/           # entrypoint
   config/               # env-driven config
   internal/api/         # routes, middleware, websocket
-  internal/store/       # Postgres store, embedded migrations, Redis chat store
+  internal/store/       # Postgres store and embedded migrations
   internal/oauth/       # Google OAuth
   internal/tmdb/        # movie search proxy
   internal/webrtc/      # LiveKit tokens
@@ -80,8 +79,7 @@ Makefile
 |-------|------|
 | Frontend | React 19, Vite, React Router, TypeScript, Tailwind CSS 4, shadcn/ui, Motion, livekit-client |
 | Backend | Go 1.24, chi, gorilla/websocket, pgx/v5, golang-migrate/v4, livekit/protocol |
-| Storage | PostgreSQL 17 |
-| Chat | Redis 8.6, deleted when the room closes |
+| Storage | PostgreSQL 17 (including ephemeral room chat, deleted when the room closes) |
 | WebRTC | LiveKit |
 | Auth | Google OAuth 2.0 |
 | Movies | TMDB, proxied by the backend |

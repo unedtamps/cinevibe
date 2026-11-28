@@ -6,19 +6,19 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/nedo/cine-vibe-backend/internal/models"
-	"github.com/nedo/cine-vibe-backend/internal/store/redis"
+	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
 )
 
-// ChatWriter persists chat messages to Redis off the hot path. The hub
+// ChatWriter persists chat messages to PostgreSQL off the hot path. The hub
 // broadcasts a message to the room immediately, then hands it to the writer;
 // a full queue drops the write, because chat is ephemeral and the next
 // message follows in seconds.
 type ChatWriter struct {
 	ch    chan *models.ChatMessage
-	store *redis.ChatStore
+	store *postgres.ChatStore
 }
 
-func NewChatWriter(store *redis.ChatStore) *ChatWriter {
+func NewChatWriter(store *postgres.ChatStore) *ChatWriter {
 	return &ChatWriter{
 		ch:    make(chan *models.ChatMessage, 256),
 		store: store,

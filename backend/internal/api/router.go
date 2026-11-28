@@ -14,13 +14,12 @@ import (
 	"github.com/nedo/cine-vibe-backend/internal/oauth"
 	"github.com/nedo/cine-vibe-backend/internal/rooms"
 	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
-	"github.com/nedo/cine-vibe-backend/internal/store/redis"
 	"github.com/nedo/cine-vibe-backend/internal/tmdb"
 	"github.com/nedo/cine-vibe-backend/internal/webrtc"
 	"github.com/nedo/cine-vibe-backend/pkg/httpx"
 )
 
-func SetupRouter(cfg *config.Config, pg *postgres.Store, rd *redis.Store) http.Handler {
+func SetupRouter(cfg *config.Config, pg *postgres.Store) http.Handler {
 	r := chi.NewRouter()
 
 	r.Use(chimw.Logger)
@@ -40,8 +39,8 @@ func SetupRouter(cfg *config.Config, pg *postgres.Store, rd *redis.Store) http.H
 
 	lk := webrtc.NewLiveKitService(cfg.LiveKit)
 
-	roomCloser := rooms.NewCloser(pg, rd.Chat)
-	wsHandler := websocket.NewWSHandler(pg, rd, roomCloser)
+	roomCloser := rooms.NewCloser(pg)
+	wsHandler := websocket.NewWSHandler(pg, roomCloser)
 
 	googleProvider := oauth.NewGoogleProvider(oauth.Config{
 		ClientID:     cfg.OAuth.Google.ClientID,
@@ -52,7 +51,7 @@ func SetupRouter(cfg *config.Config, pg *postgres.Store, rd *redis.Store) http.H
 		UserInfoURL:  cfg.OAuth.Google.UserInfoURL,
 	})
 	authHandler := handlers.NewAuthHandler(cfg, pg, googleProvider)
-	roomHandler := handlers.NewRoomHandler(cfg, pg, rd.Chat, lk, roomCloser, wsHandler)
+	roomHandler := handlers.NewRoomHandler(cfg, pg, lk, roomCloser, wsHandler)
 	movieHandler := handlers.NewMovieHandler(tmdb.NewClient(cfg.TMDB.APIKey, cfg.TMDB.BaseURL))
 
 	notFound := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

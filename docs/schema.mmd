@@ -64,6 +64,17 @@ erDiagram
         timestamptz expires_at
     }
 
+    room_chat_messages {
+        bigserial seq PK
+        uuid id UK
+        uuid room_id FK
+        uuid user_id FK
+        text display_name
+        text content
+        timestamptz sent_at
+        timestamptz expires_at
+    }
+
     user_presence {
         uuid user_id PK, FK
         uuid room_id FK
@@ -82,3 +93,4 @@ erDiagram
     rooms ||--o{ room_participants : "has"
     rooms ||--o{ room_speakers : "grants mics in"
     rooms ||--o{ room_hand_raises : "collects hands in"
+    rooms ||--o{ room_chat_messages : "holds chat for"

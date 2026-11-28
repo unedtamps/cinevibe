@@ -10,7 +10,6 @@ import (
 	"github.com/nedo/cine-vibe-backend/internal/models"
 	"github.com/nedo/cine-vibe-backend/internal/rooms"
 	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
-	"github.com/nedo/cine-vibe-backend/internal/store/redis"
 	"github.com/nedo/cine-vibe-backend/pkg/httpx"
 )
 
@@ -27,8 +26,8 @@ type WSHandler struct {
 	pg  *postgres.Store
 }
 
-func NewWSHandler(pg *postgres.Store, chat *redis.Store, closer *rooms.Closer) *WSHandler {
-	writer := NewChatWriter(chat.Chat)
+func NewWSHandler(pg *postgres.Store, closer *rooms.Closer) *WSHandler {
+	writer := NewChatWriter(pg.Chat)
 	go writer.Run()
 	hub := NewHub(pg, writer, closer)
 	go hub.Run()

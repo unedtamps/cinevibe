@@ -22,6 +22,7 @@ type Store struct {
 	Presence *PresenceStore
 	Users    *UserStore
 	Rooms    *RoomStore
+	Chat     *ChatStore
 }
 
 func New(ctx context.Context, dsn string) (*Store, error) {
@@ -39,6 +40,7 @@ func New(ctx context.Context, dsn string) (*Store, error) {
 	s.Presence = &PresenceStore{pool: pool}
 	s.Users = &UserStore{pool: pool}
 	s.Rooms = NewRoomStore(pool, s.Presence, s.Users)
+	s.Chat = &ChatStore{pool: pool}
 	return s, nil
 }
 
@@ -80,6 +82,6 @@ func RunMigrations(dsn string) error {
 
 // TruncateAll wipes every table. Test harnesses call it for a clean slate.
 func (s *Store) TruncateAll(ctx context.Context) error {
-	_, err := s.Pool.Exec(ctx, `TRUNCATE users, sessions, rooms, room_participants, room_speakers, room_hand_raises, user_presence, rate_limits CASCADE`)
+	_, err := s.Pool.Exec(ctx, `TRUNCATE users, sessions, rooms, room_participants, room_speakers, room_hand_raises, user_presence, rate_limits, room_chat_messages CASCADE`)
 	return err
 }

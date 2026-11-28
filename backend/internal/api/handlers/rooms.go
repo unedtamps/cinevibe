@@ -11,7 +11,6 @@ import (
 	"github.com/nedo/cine-vibe-backend/internal/models"
 	"github.com/nedo/cine-vibe-backend/internal/rooms"
 	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
-	"github.com/nedo/cine-vibe-backend/internal/store/redis"
 	"github.com/nedo/cine-vibe-backend/internal/tmdb"
 	"github.com/nedo/cine-vibe-backend/internal/webrtc"
 	"github.com/nedo/cine-vibe-backend/pkg/httpx"
@@ -27,14 +26,14 @@ type RoomEvents interface {
 type RoomHandler struct {
 	cfg    *config.Config
 	pg     *postgres.Store
-	chat   *redis.ChatStore
+	chat   *postgres.ChatStore
 	lk     *webrtc.LiveKitService
 	closer *rooms.Closer
 	events RoomEvents
 }
 
-func NewRoomHandler(cfg *config.Config, pg *postgres.Store, chat *redis.ChatStore, lk *webrtc.LiveKitService, closer *rooms.Closer, events RoomEvents) *RoomHandler {
-	return &RoomHandler{cfg: cfg, pg: pg, chat: chat, lk: lk, closer: closer, events: events}
+func NewRoomHandler(cfg *config.Config, pg *postgres.Store, lk *webrtc.LiveKitService, closer *rooms.Closer, events RoomEvents) *RoomHandler {
+	return &RoomHandler{cfg: cfg, pg: pg, chat: pg.Chat, lk: lk, closer: closer, events: events}
 }
 
 func (h *RoomHandler) Create(w http.ResponseWriter, r *http.Request) {

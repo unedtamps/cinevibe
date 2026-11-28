@@ -7,7 +7,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
-	"github.com/nedo/cine-vibe-backend/internal/store/redis"
 )
 
 // Reasons carried by the room_closed websocket event.
@@ -37,12 +36,11 @@ func MasterLeftEvent() map[string]any {
 // endpoints and the websocket disconnect path go through it, so a room's end
 // always looks the same no matter how it was triggered.
 type Closer struct {
-	pg   *postgres.Store
-	chat *redis.ChatStore
+	pg *postgres.Store
 }
 
-func NewCloser(pg *postgres.Store, chat *redis.ChatStore) *Closer {
-	return &Closer{pg: pg, chat: chat}
+func NewCloser(pg *postgres.Store) *Closer {
+	return &Closer{pg: pg}
 }
 
 // Close reports false when the room was already closed, so callers announce
@@ -59,7 +57,7 @@ func (c *Closer) Close(ctx context.Context, roomID uuid.UUID) (bool, error) {
 	}
 
 	c.pg.Presence.DeleteRoom(ctx, roomID)
-	_ = c.chat.Clear(ctx, roomID)
+	_ = c.pg.Chat.Clear(ctx, roomID)
 
 	return true, nil
 }

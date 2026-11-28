@@ -13,7 +13,6 @@ import (
 	"github.com/nedo/cine-vibe-backend/config"
 	"github.com/nedo/cine-vibe-backend/internal/api"
 	"github.com/nedo/cine-vibe-backend/internal/store/postgres"
-	"github.com/nedo/cine-vibe-backend/internal/store/redis"
 )
 
 func main() {
@@ -33,14 +32,7 @@ func main() {
 	defer pg.Close()
 	log.Println("Connected to PostgreSQL")
 
-	rd, err := redis.New(ctx, cfg.Redis.Addr, cfg.Redis.Password)
-	if err != nil {
-		log.Fatalf("Failed to connect to Redis: %v", err)
-	}
-	defer rd.Close()
-	log.Println("Connected to Redis (chat)")
-
-	router := api.SetupRouter(cfg, pg, rd)
+	router := api.SetupRouter(cfg, pg)
 
 	addr := fmt.Sprintf(":%s", cfg.Port)
 	srv := &http.Server{

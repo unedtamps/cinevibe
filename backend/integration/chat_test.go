@@ -91,7 +91,7 @@ func TestChat(t *testing.T) {
 	sentBy(readUntil(t, connOne, "chat"))
 	sentBy(readUntil(t, connTwo, "chat"))
 
-	// The async writer persists to Redis; poll until the history shows it.
+	// The async writer persists to PostgreSQL; poll until the history shows it.
 	deadline := time.Now().Add(3 * time.Second)
 	persisted := false
 	for time.Now().Before(deadline) {
@@ -107,7 +107,7 @@ func TestChat(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	if !persisted {
-		t.Fatal("chat message never reached redis")
+		t.Fatal("chat message never reached postgres")
 	}
 
 	// A late joiner queries the history and sees the past messages.

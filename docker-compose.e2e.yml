@@ -15,16 +15,6 @@ services:
       timeout: 2s
       retries: 20
 
-  redis:
-    image: redis:8.6-alpine
-    ports:
-      - "6380:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 2s
-      timeout: 2s
-      retries: 20
-
   stub:
     build:
       context: backend
@@ -42,8 +32,6 @@ services:
       BACKEND_PORT: "8999"
       ENV: test
       DATABASE_URL: postgres://cinevibe:cinevibe@postgres:5432/cinevibe_test?sslmode=disable
-      REDIS_ADDR: redis:6379
-      REDIS_PASSWORD: ""
       JWT_SECRET: e2e-secret
       JWT_ACCESS_TTL: 1h
       LIVEKIT_API_KEY: devkey
@@ -59,8 +47,6 @@ services:
       TMDB_API_URL: http://stub:8081/tmdb
     depends_on:
       postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
       stub:
         condition: service_started

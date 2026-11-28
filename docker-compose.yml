@@ -15,16 +15,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-  redis:
-    container_name: cinevibe-redis
-    image: redis:8.6-alpine
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
   livekit:
     container_name: cinevibe-livekit
     image: livekit/livekit-server:latest
@@ -46,7 +36,7 @@ services:
       - "7882:7882/udp"
   backend:
     container_name: cinevibe-backend
-    # image: unedotamps/cinevibe-backend
+    image: unedotamps/cinevibe-backend
     build:
       context: backend
       dockerfile: Dockerfile
@@ -57,8 +47,6 @@ services:
     # environment stores host-style 127.0.0.1 addresses.
     environment:
       DATABASE_URL: postgres://cinevibe:cinevibe@postgres:5432/cinevibe?sslmode=disable
-      REDIS_ADDR: redis:6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       BACKEND_PORT: ${BACKEND_PORT:-8999}
       ENV: ${ENV:-development}
       JWT_SECRET: ${JWT_SECRET}
@@ -74,8 +62,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8999/api/health || exit 1"]
       interval: 10s
@@ -84,7 +70,7 @@ services:
       start_period: 10s
   frontend:
     container_name: cinevibe-frontend
-    # image: unedotamps/cinevibe-frontend
+    image: unedotamps/cinevibe-frontend
     build:
       context: frontend
       dockerfile: Dockerfile
