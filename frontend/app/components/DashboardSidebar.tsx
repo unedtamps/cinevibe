@@ -1,13 +1,5 @@
-import { useState } from "react";
-import {
-  Home,
-  TrendingUp,
-  User,
-  LogOut,
-  Plus,
-  Clapperboard,
-} from "lucide-react";
-import { Badge } from "./ui/badge";
+import { useState, useMemo } from "react";
+import { Home, TrendingUp, User, LogOut, Plus } from "lucide-react";
 import { BrandMark } from "./BrandMark";
 import {
   Sidebar,
@@ -75,20 +67,31 @@ export function DashboardSidebar({
   const liveCount = rooms.filter((r) => r.is_live).length;
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
+  const genreCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const room of rooms) {
+      for (const g of room.genres || []) {
+        const key = g.toLowerCase();
+        counts[key] = (counts[key] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [rooms]);
+
   return (
     <Sidebar collapsible="icon" variant="sidebar">
-      <SidebarHeader>
+      <SidebarHeader className="border-b border-sidebar-border px-3 py-3">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
+            <SidebarMenuButton size="lg" asChild className="rounded-md">
               <a href="/dashboard">
-                <BrandMark className="size-8 text-primary" />
+                <BrandMark className="size-6 shrink-0 text-foreground" />
                 <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-semibold tracking-tight">
+                  <span className="text-[15px] font-semibold tracking-tight text-foreground">
                     Cinevibe
                   </span>
-                  <span className="text-[10px] text-muted-foreground">
-                    {liveCount} rooms live
+                  <span className="font-mono text-[10px] tracking-wider text-muted-foreground tabular-nums">
+                    {String(liveCount).padStart(2, "0")} LIVE
                   </span>
                 </div>
               </a>
@@ -97,9 +100,11 @@ export function DashboardSidebar({
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="overflow-x-hidden px-1 py-2">
         <SidebarGroup>
-          <SidebarGroupLabel>Discover</SidebarGroupLabel>
+          <SidebarGroupLabel className="font-mono text-[10px] tracking-widest uppercase text-muted-foreground">
+            Discover
+          </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
@@ -107,22 +112,24 @@ export function DashboardSidebar({
                   isActive={activeCategory === null}
                   onClick={() => onCategorySelect(null)}
                   tooltip="All Rooms"
+                  className="rounded-md"
                 >
                   <Home className="size-4" />
                   <span>All Rooms</span>
-                  <Badge variant="secondary" className="ml-auto text-[10px]">
+                  <span className="ml-auto font-mono text-[11px] text-muted-foreground tabular-nums">
                     {rooms.length}
-                  </Badge>
+                  </span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton
                   isActive={activeCategory === "trending"}
                   onClick={() => onCategorySelect("trending")}
-                  tooltip="Trending"
+                  tooltip="Most Active"
+                  className="rounded-md"
                 >
                   <TrendingUp className="size-4" />
-                  <span>Trending</span>
+                  <span>Most Active</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
@@ -132,21 +139,42 @@ export function DashboardSidebar({
         <SidebarSeparator />
 
         <SidebarGroup>
-          <SidebarGroupLabel>Genres</SidebarGroupLabel>
+          <SidebarGroupLabel className="font-mono text-[10px] tracking-widest uppercase text-muted-foreground">
+            Genres
+          </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {FILM_GENRES.map((genre) => (
-                <SidebarMenuItem key={genre}>
-                  <SidebarMenuButton
-                    isActive={activeCategory === genre}
-                    onClick={() => onCategorySelect(genre)}
-                    tooltip={genre}
-                  >
-                    <Clapperboard className="size-4" />
-                    <span>{genre}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {FILM_GENRES.map((genre) => {
+                const count = genreCounts[genre.toLowerCase()] || 0;
+                const isActive = activeCategory === genre;
+                return (
+                  <SidebarMenuItem key={genre}>
+                    <SidebarMenuButton
+                      isActive={isActive}
+                      onClick={() => onCategorySelect(genre)}
+                      tooltip={genre}
+                      className="rounded-md h-8 text-[13px]"
+                    >
+                      <span
+                        className={`truncate ${
+                          isActive
+                            ? "font-medium text-foreground"
+                            : count > 0
+                              ? "text-foreground"
+                              : "text-muted-foreground"
+                        }`}
+                      >
+                        {genre}
+                      </span>
+                      {count > 0 && (
+                        <span className="ml-auto font-mono text-[11px] text-muted-foreground tabular-nums">
+                          {count}
+                        </span>
+                      )}
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -159,11 +187,11 @@ export function DashboardSidebar({
               <SidebarMenuItem>
                 <SidebarMenuButton
                   onClick={onCreateRoom}
-                  tooltip="Create Room"
-                  className="bg-primary text-primary-foreground hover:bg-primary/90"
+                  tooltip="Open Room"
+                  className="rounded-md bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
                 >
                   <Plus className="size-4" />
-                  <span>Create Room</span>
+                  <span>Open Room</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
@@ -171,33 +199,42 @@ export function DashboardSidebar({
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter>
+      <SidebarFooter className="border-t border-sidebar-border p-2">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" tooltip={user?.display_name || "You"}>
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-muted overflow-hidden">
+            <SidebarMenuButton
+              size="lg"
+              tooltip={user?.display_name || "You"}
+              className="rounded-md"
+            >
+              <div className="flex aspect-square size-8 items-center justify-center rounded-sm bg-muted overflow-hidden border border-border">
                 {user?.avatar_url ? (
                   <img
                     src={user.avatar_url}
                     alt=""
-                    className="size-full rounded-lg object-cover"
+                    className="size-full object-cover"
                     referrerPolicy="no-referrer"
                   />
                 ) : (
                   <User className="size-4 text-muted-foreground" />
                 )}
               </div>
-              <div className="flex flex-col gap-0.5 leading-none">
-                <span className="text-sm">
+              <div className="flex flex-col gap-0.5 leading-none min-w-0">
+                <span className="text-sm font-medium text-foreground truncate">
                   {user?.display_name || "You"}
+                </span>
+                <span className="font-mono text-[10px] text-muted-foreground">
+                  MEMBER
                 </span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
-        </SidebarMenu>
-        <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => setShowLogoutConfirm(true)} tooltip="Sign out">
+            <SidebarMenuButton
+              onClick={() => setShowLogoutConfirm(true)}
+              tooltip="Sign out"
+              className="rounded-md text-muted-foreground hover:text-foreground"
+            >
               <LogOut className="size-4" />
               <span>Sign out</span>
             </SidebarMenuButton>
@@ -208,9 +245,10 @@ export function DashboardSidebar({
       <AlertDialog open={showLogoutConfirm} onOpenChange={setShowLogoutConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Sign out?</AlertDialogTitle>
+            <AlertDialogTitle>Sign out of Cinevibe?</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to sign out? You will need to log in again to access your account.
+              You will need to sign in with Google again to enter or open live
+              rooms.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

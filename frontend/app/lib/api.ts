@@ -148,6 +148,16 @@ export const api = {
       `/movies/search?q=${encodeURIComponent(query)}`,
     ),
 
+  getPopularMovies: async (): Promise<{ movies: TMDBMovie[] }> => {
+    const res = await fetch(`${API_BASE}/api/movies/popular`, {
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) {
+      throw new Error("popular_movies_failed");
+    }
+    return res.json();
+  },
+
   getMe: () =>
     request<{
       user: {
@@ -169,6 +179,7 @@ export interface TMDBMovie {
   id: number;
   title: string;
   poster_path: string | null;
+  backdrop_path?: string | null;
   release_date: string;
   genre_ids: number[];
   overview: string;
@@ -199,6 +210,14 @@ export const TMDBGenres: Record<number, string> = {
 
 export const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
 export function tmdbPoster(path: string | null, size = "w500"): string {
+  if (!path) return "";
+  return `${TMDB_IMAGE_BASE}/${size}${path}`;
+}
+
+export function tmdbBackdrop(
+  path: string | null | undefined,
+  size = "w1280",
+): string {
   if (!path) return "";
   return `${TMDB_IMAGE_BASE}/${size}${path}`;
 }

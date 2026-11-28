@@ -1,103 +1,127 @@
-import { useState } from "react";
+import { useEffect, useState, useCallback } from "react";
+import { ChevronLeft, ChevronRight, Film } from "lucide-react";
 import { Link } from "react-router";
 import { BrandMark } from "./BrandMark";
+import {
+  api,
+  TMDBGenres,
+  TMDBMovie,
+  tmdbBackdrop,
+  tmdbPoster,
+} from "../lib/api";
+import { useAuth } from "../lib/auth-context";
 import styles from "./LandingScreen.module.css";
 
-type Room = {
-  id: string;
-  time: string;
-  film: string;
-  note: string;
-  master: string;
-  speakers: string[];
-  speaking: string;
-  listeners: number;
-  hands: number;
-  waveStart: number;
-  waveEnd: number;
-};
-
-const rooms: Room[] = [
-  {
-    id: "salt-hours",
-    time: "20:00",
-    film: "The Salt Hours",
-    note: "on endings and last shots",
-    master: "Mara Voss",
-    speakers: ["Dario Feld", "June Okafor", "Tomas Reyes"],
-    speaking: "Dario Feld",
-    listeners: 8,
-    hands: 1,
-    waveStart: 27,
-    waveEnd: 38,
-  },
-  {
-    id: "season-16mm",
-    time: "20:30",
-    film: "A Season in 16mm",
-    note: "grain, memory, and the print",
-    master: "Ilya Renner",
-    speakers: ["Sofia Lind", "Amar Haddad"],
-    speaking: "Sofia Lind",
-    listeners: 5,
-    hands: 0,
-    waveStart: 34,
-    waveEnd: 45,
-  },
-  {
-    id: "midnight-reel",
-    time: "21:00",
-    film: "Midnight Reel",
-    note: "the best scene you saw this week",
-    master: "Noor Haddad",
-    speakers: ["Piet Visser", "Lena Marsh", "Owen Tate", "Rina Cole"],
-    speaking: "Lena Marsh",
-    listeners: 12,
-    hands: 2,
-    waveStart: 20,
-    waveEnd: 31,
-  },
-];
+const SLIDE_INTERVAL_MS = 5500;
 
 const steps = [
   {
     number: "01",
-    title: "Join a room",
-    body: "Pick tonight's film and listen in. No mic needed.",
+    title: "Open or join a room",
+    body: "Start a room around any film or drop into a live discussion. Your microphone stays off until you ask for it.",
   },
   {
     number: "02",
     title: "Raise a hand",
-    body: "The master sees you want to speak and hands you the mic.",
+    body: "Signal the master when you have a thought to add. No talking over one another.",
   },
   {
     number: "03",
     title: "Take the mic",
-    body: "Talk while the room is open, until the conversation finds its end.",
+    body: "Speak while the room stays open, until the last person leaves and the discussion wraps.",
   },
 ];
 
 const roles = [
-  { name: "Listener", body: "Hears the room. Raises a hand to speak." },
-  { name: "Speaker", body: "Has the mic and the room." },
-  { name: "Master", body: "Opens the room, hands out the mic, closes it." },
+  { name: "Listener", body: "Hears the room. Raises a hand when ready to speak." },
+  { name: "Speaker", body: "Holds an open mic granted by the master." },
+  { name: "Master", body: "Opens the room, passes the mic, locks or closes the door." },
 ];
 
-const waveHeights = Array.from({ length: 64 }, (_, index) => {
-  const a = Math.abs(Math.sin(index * 0.55));
-  const b = Math.abs(Math.cos(index * 0.19));
-  return Math.round(20 + a * 50 + b * 30);
-});
+function formatFilmMeta(movie: TMDBMovie): string {
+  const genres = (movie.genre_ids || [])
+    .map((id) => TMDBGenres[id])
+    .filter(Boolean)
+    .slice(0, 2);
+  const year = movie.release_date?.slice(0, 4);
+  const parts = [...genres];
+  if (year) parts.push(year);
+  return parts.length > 0 ? parts.join(" · ").toUpperCase() : "POPULAR FILM";
+}
 
-function handsText(count: number) {
-  if (count === 0) return "no hands raised";
-  return `${count} ${count === 1 ? "hand" : "hands"} raised`;
+function slideImageUrl(movie: TMDBMovie): string {
+  if (movie.backdrop_path) return tmdbBackdrop(movie.backdrop_path, "w1280");
+  if (movie.poster_path) return tmdbPoster(movie.poster_path, "w780");
+  return "";
 }
 
 export function LandingScreen() {
-  const [activeId, setActiveId] = useState(rooms[0].id);
-  const room = rooms.find((item) => item.id === activeId) ?? rooms[0];
-  const activeIndex = rooms.indexOf(room);
+  const { isAuthenticated } = useAuth();
+  const enterHref = isAuthenticated ? "/dashboard" : "/login";
+
+  const [movies, setMovies] = useState<TMDBMovie[]>([]);
+  const [loadingMovies, setLoadingMovies] = useState(true);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getPopularMovies()
+      .then((data) => {
+        if (!cancelled && Array.isArray(data.movies)) {
+          setMovies(data.movies.slice(0, 8));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setMovies([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingMovies(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const nextSlide = useCallback(() => {
+    setActiveIndex((prev) => (movies.length > 0 ? (prev + 1) % movies.length : 0));
+  }, [movies.length]);
+
+  const prevSlide = useCallback(() => {
+    setActiveIndex((prev) =>
+      movies.length > 0 ? (prev - 1 + movies.length) % movies.length : 0
+    );
+  }, [movies.length]);
+
+  // Auto-slide popular films calmly; pauses on hover/focus and respects reduced motion.
+  useEffect(() => {
+    if (movies.length <= 1 || paused) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(nextSlide, SLIDE_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [movies.length, paused, nextSlide]);
+
+  // Preload the next film's still so transitions stay instant.
+  useEffect(() => {
+    if (movies.length <= 1) return;
+    const nextMovie = movies[(activeIndex + 1) % movies.length];
+    const url = slideImageUrl(nextMovie);
+    if (url) {
+      const img = new Image();
+      img.src = url;
+    }
+  }, [movies, activeIndex]);
+
+  const currentMovie = movies[activeIndex] ?? null;
+  const currentImage = currentMovie ? slideImageUrl(currentMovie) : "";
 
   return (
     <div className={styles.page}>
@@ -105,14 +129,13 @@ export function LandingScreen() {
         <div className={`${styles.wrap} ${styles.headerInner}`}>
           <Link className={styles.wordmark} to="/" aria-label="Cinevibe home">
             <BrandMark className={styles.wordmarkMark} />
-            Cinevibe
-            <span className={styles.signalDot} aria-hidden="true" />
+            <span>Cinevibe</span>
           </Link>
           <nav className={styles.nav} aria-label="Main">
-            <a href="#programme">Tonight</a>
             <a href="#how">How it works</a>
-            <Link className={styles.navSignin} to="/login">
-              Sign in
+            <a href="#roles">Roles</a>
+            <Link className={styles.navSignin} to={enterHref}>
+              {isAuthenticated ? "Open app" : "Sign in"}
             </Link>
           </nav>
         </div>
@@ -123,22 +146,19 @@ export function LandingScreen() {
           <div className={`${styles.wrap} ${styles.heroWrap}`}>
             <div className={styles.heroGrid}>
               <div className={styles.heroCopy}>
-                <p className={styles.kicker}>
-                  <span className={styles.kickerDot} aria-hidden="true" />
-                  Live voice rooms for film clubs
-                </p>
                 <h1 id="hero-title" className={styles.h1}>
-                  The credits roll
+                  The credits roll.
                   <br />
-                  The <span className={styles.red}>room</span> opens
+                  The room opens.
                 </h1>
                 <p className={styles.heroSub}>
-                  A live voice room for your film club. Pick tonight&apos;s
-                  film, listen in, and speak when the master gives you the mic.
+                  Live voice rooms anchored to films. Start a discussion around
+                  any movie, listen in quietly, and speak when the master hands
+                  you the mic.
                 </p>
                 <div className={styles.heroActions}>
-                  <Link className={styles.button} to="/login">
-                    Enter tonight&apos;s rooms
+                  <Link className={styles.button} to={enterHref}>
+                    Browse live rooms
                   </Link>
                   <a className={styles.textLink} href="#how">
                     How a room runs
@@ -146,137 +166,129 @@ export function LandingScreen() {
                 </div>
               </div>
 
-              <div className={styles.screen} id="room-screen">
-                <div className={styles.screenInner} key={room.id}>
-                  <div className={styles.screenTop}>
-                    <p className={styles.roomCode}>
-                      <span>Room {String(activeIndex + 1).padStart(2, "0")}</span>
-                      <span className={styles.slash}>/</span>
-                      <span>{room.time}</span>
-                    </p>
-                    <div className={styles.stamp}>
-                      <span>On</span>
-                      <span>air</span>
+              <div
+                className={styles.screen}
+                id="room-screen"
+                aria-roledescription="carousel"
+                aria-label="Popular films to discuss"
+                onMouseEnter={() => setPaused(true)}
+                onMouseLeave={() => setPaused(false)}
+                onFocus={() => setPaused(true)}
+                onBlur={() => setPaused(false)}
+              >
+                {loadingMovies ? (
+                  <div className={styles.screenLoading}>
+                    <div className={styles.stillSkeleton} />
+                    <div className={styles.screenBody}>
+                      <div className={styles.skeletonLineSm} />
+                      <div className={styles.skeletonLineLg} />
+                      <div className={styles.skeletonLineMd} />
                     </div>
                   </div>
-
-                  <h2 className={styles.screenTitle}>{room.film}</h2>
-                  <p className={styles.screenNote}>{room.note}</p>
-
-                  <dl className={styles.credits}>
-                    <div>
-                      <dt>Master</dt>
-                      <dd>{room.master}</dd>
-                    </div>
-                    <div>
-                      <dt>Speakers</dt>
-                      <dd>
-                        {room.speakers.map((name, index) => (
-                          <span key={name}>
-                            {name === room.speaking && (
-                              <span
-                                className={styles.speakerDot}
-                                aria-hidden="true"
-                              />
-                            )}
-                            {name}
-                            {index < room.speakers.length - 1 ? ", " : ""}
-                          </span>
-                        ))}
-                      </dd>
-                    </div>
-                    <div className={styles.creditsRoom}>
-                      <dt>In the room</dt>
-                      <dd>{room.listeners} listening</dd>
-                      <dd className={styles.creditsHands}>
-                        {handsText(room.hands)}
-                      </dd>
-                    </div>
-                  </dl>
-
-                  <div className={styles.screenBottom}>
-                    <div className={styles.micLine}>
-                      <span>On the mic</span>
-                      <strong>{room.speaking}</strong>
-                    </div>
-                    <div className={styles.wave} aria-hidden="true">
-                      {waveHeights.map((height, index) => (
-                        <span
-                          key={index}
-                          className={
-                            index >= room.waveStart && index <= room.waveEnd
-                              ? styles.isSpeaking
-                              : undefined
-                          }
-                          style={{ height: `${height}%` }}
+                ) : currentMovie ? (
+                  <div className={styles.screenInner}>
+                    {/* Unobstructed 16:9 cinema still */}
+                    <div className={styles.stillFrame}>
+                      {currentImage ? (
+                        <img
+                          key={currentMovie.id}
+                          src={currentImage}
+                          alt={currentMovie.title}
+                          className={styles.stillImage}
                         />
-                      ))}
+                      ) : (
+                        <div className={styles.stillPlaceholder}>
+                          <Film className="size-8" />
+                        </div>
+                      )}
                     </div>
+
+                    {/* Archival slate body */}
+                    <div className={styles.screenBody}>
+                      <div className={styles.screenTop}>
+                        <p className={styles.roomCode}>
+                          <span>POPULAR NOW</span>
+                          <span className={styles.slash}>/</span>
+                          <span>{formatFilmMeta(currentMovie)}</span>
+                        </p>
+                        <div className={styles.slideControls}>
+                          <span className={styles.slideCounter}>
+                            {String(activeIndex + 1).padStart(2, "0")} /{" "}
+                            {String(movies.length).padStart(2, "0")}
+                          </span>
+                          <button
+                            type="button"
+                            className={styles.slideBtn}
+                            onClick={prevSlide}
+                            aria-label="Previous popular film"
+                          >
+                            <ChevronLeft className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.slideBtn}
+                            onClick={nextSlide}
+                            aria-label="Next popular film"
+                          >
+                            <ChevronRight className="size-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className={styles.filmDetails} key={currentMovie.id}>
+                        <h2 className={styles.screenTitle}>
+                          {currentMovie.title}
+                        </h2>
+                        <p className={styles.screenOverview}>
+                          {currentMovie.overview ||
+                            "Open a voice room to unpack this film with listeners and cinephiles."}
+                        </p>
+                      </div>
+
+                      <div
+                        className={styles.progressTrack}
+                        role="tablist"
+                        aria-label="Select film"
+                      >
+                        {movies.map((m, idx) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={idx === activeIndex}
+                            aria-label={`Show ${m.title}`}
+                            className={`${styles.progressSeg} ${
+                              idx === activeIndex ? styles.isCurrent : ""
+                            }`}
+                            onClick={() => setActiveIndex(idx)}
+                          />
+                        ))}
+                      </div>
+
+                      <div className={styles.screenFoot}>
+                        <p>Just watched this? Start a room and talk it through.</p>
+                        <Link to={enterHref}>Talk about it →</Link>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className={styles.screenFallback}>
+                    <p className={styles.roomCode}>OPEN A ROOM</p>
+                    <h2 className={styles.screenTitle}>
+                      Pick any film worth talking through.
+                    </h2>
+                    <p className={styles.screenOverview}>
+                      Search TMDB when you open a room, invite listeners in, and
+                      pass the mic one voice at a time.
+                    </p>
                     <div className={styles.screenFoot}>
                       <p>Listen first. Raise a hand for the mic.</p>
-                      <Link to="/login">Open this room</Link>
+                      <Link to={enterHref}>Enter rooms →</Link>
                     </div>
                   </div>
-                </div>
-                <p className={styles.srOnly} aria-live="polite">
-                  Now showing {room.film}, with {room.master} as master.
-                </p>
+                )}
               </div>
             </div>
-
-            <section
-              className={styles.programme}
-              id="programme"
-              aria-labelledby="programme-title"
-            >
-              <div className={styles.programmeHead}>
-                <h2 id="programme-title">Tonight&apos;s programme</h2>
-                <span>Three rooms, one film each</span>
-              </div>
-              <div className={styles.ledgerHead} aria-hidden="true">
-                <span>Time</span>
-                <span>Film</span>
-                <span>Master</span>
-                <span>In the room</span>
-                <span />
-              </div>
-              <div
-                className={styles.ledger}
-                role="group"
-                aria-label="Tonight's rooms"
-              >
-                {rooms.map((item) => {
-                  const active = item.id === room.id;
-
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={`${styles.programmeRow} ${
-                        active ? styles.isActive : ""
-                      }`}
-                      aria-pressed={active}
-                      aria-controls="room-screen"
-                      onClick={() => setActiveId(item.id)}
-                    >
-                      <span className={styles.rowTime}>{item.time}</span>
-                      <span className={styles.rowFilm}>
-                        <strong>{item.film}</strong>
-                        <span className={styles.rowMasterMobile}>
-                          {item.master}
-                        </span>
-                      </span>
-                      <span className={styles.rowMaster}>{item.master}</span>
-                      <span className={styles.rowRoom}>
-                        {item.speakers.length} speakers · {item.listeners}{" "}
-                        listening
-                      </span>
-                      <span className={styles.rowDot} aria-hidden="true" />
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
           </div>
         </section>
 
@@ -285,8 +297,9 @@ export function LandingScreen() {
             <div className={styles.howHead}>
               <h2 id="how-title">A club, not a broadcast</h2>
               <p>
-                Every room has a master. They open the room, hand out the mic,
-                and keep the conversation on the film.
+                Every room has a master. Anyone can open a room around a film,
+                pass the mic to raised hands, and keep the conversation
+                unhurried.
               </p>
             </div>
             <div className={styles.steps}>
@@ -298,7 +311,7 @@ export function LandingScreen() {
                 </article>
               ))}
             </div>
-            <dl className={styles.roles}>
+            <dl className={styles.roles} id="roles">
               {roles.map((role) => (
                 <div key={role.name}>
                   <dt>{role.name}</dt>
@@ -311,18 +324,20 @@ export function LandingScreen() {
 
         <section className={styles.closing} aria-labelledby="closing-title">
           <div className={styles.wrap}>
-            <p className={styles.closingKicker}>
-              <span className={styles.signalDot} aria-hidden="true" />
-              Cinevibe
-            </p>
-            <h2 id="closing-title">The room is open</h2>
-            <p>
-              Bring your film club. Sign in with Google, pick a film, and listen
-              first.
-            </p>
-            <Link className={styles.button} to="/login">
-              Join a room
-            </Link>
+            <div className={styles.closingGrid}>
+              <div>
+                <h2 id="closing-title">The room is open</h2>
+                <p className={styles.closingSub}>
+                  Sign in with Google, join a live film discussion or open your
+                  own, and listen first.
+                </p>
+              </div>
+              <div className={styles.closingAction}>
+                <Link className={styles.buttonInverse} to={enterHref}>
+                  Join a room
+                </Link>
+              </div>
+            </div>
           </div>
         </section>
       </main>
@@ -337,20 +352,21 @@ export function LandingScreen() {
                 aria-label="Cinevibe home"
               >
                 <BrandMark className={styles.wordmarkMark} />
-                Cinevibe
-                <span className={styles.signalDot} aria-hidden="true" />
+                <span>Cinevibe</span>
               </Link>
-              <p>Live voice rooms for film clubs</p>
+              <p>Live voice rooms for film lovers</p>
             </div>
             <nav className={styles.footerNav} aria-label="Footer">
-              <a href="#programme">Tonight</a>
               <a href="#how">How it works</a>
-              <Link to="/login">Sign in</Link>
+              <a href="#roles">Roles</a>
+              <Link to={enterHref}>
+                {isAuthenticated ? "Open app" : "Sign in"}
+              </Link>
             </nav>
           </div>
           <div className={styles.footerBottom}>
             <span>© 2026 Cinevibe</span>
-            <span>Made for film clubs</span>
+            <span>Film data via TMDB · Made for film clubs</span>
           </div>
         </div>
       </footer>

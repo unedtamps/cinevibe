@@ -1,7 +1,6 @@
-import { motion } from "motion/react";
-import { Film, Lock, Users } from "lucide-react";
-import { Badge } from "./ui/badge";
+import { Lock } from "lucide-react";
 import { Room } from "../lib/api";
+import { RoomPosterSlideshow } from "./RoomPosterSlideshow";
 
 interface RoomCardProps {
   room: Room;
@@ -9,76 +8,67 @@ interface RoomCardProps {
   onJoin: () => void;
 }
 
-export function RoomCard({ room, index, onJoin }: RoomCardProps) {
-  const hasPoster = !!room.image_url;
+export function RoomCard({ room, onJoin }: RoomCardProps) {
+  const labels =
+    room.genres && room.genres.length > 0 ? room.genres : room.tags;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        type: "spring",
-        bounce: 0,
-        duration: 0.4,
-        delay: Math.min(index, 8) * 0.04,
-      }}
-      whileTap={{ scale: 0.98 }}
+    <button
+      type="button"
       onClick={onJoin}
-      className="group cursor-pointer rounded-xl border bg-card overflow-hidden transition-shadow duration-200 hover:shadow-[0_8px_32px_-8px_rgba(0,0,0,0.12)]"
+      className="group flex flex-col text-left rounded-md border border-border bg-card overflow-hidden transition-colors duration-150 hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
     >
-      <div className="relative h-24 sm:h-28 md:h-32 bg-muted">
-        {hasPoster ? (
-          <div
-            className="absolute inset-0 bg-cover bg-center transition-transform duration-300 group-hover:scale-[1.02]"
-            style={{ backgroundImage: `url(${room.image_url})` }}
-          />
-        ) : (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <Film className="size-6 text-muted-foreground/60" />
-          </div>
-        )}
+      {/* Unobstructed poster contact-sheet frame */}
+      <div className="relative h-44 w-full bg-muted overflow-hidden border-b border-border">
+        <RoomPosterSlideshow room={room} imgClassName="object-[center_20%]" />
+      </div>
 
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3">
-          <div className="flex items-center gap-1.5">
-            {room.is_live && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-2.5 py-1 text-[11px] font-medium text-foreground backdrop-blur-sm">
-                <span className="size-1.5 rounded-full bg-destructive" />
-                LIVE
-              </span>
-            )}
-            {room.is_locked && (
-              <span
-                title="Locked room"
-                className="inline-flex items-center rounded-full bg-white/85 p-1.5 text-foreground backdrop-blur-sm"
-              >
-                <Lock className="size-3" />
-              </span>
-            )}
+      {/* Archival metadata ledger */}
+      <div className="flex flex-1 flex-col justify-between p-4">
+        <div>
+          <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-wider uppercase tabular-nums">
+            <span className="inline-flex items-center gap-2">
+              {room.is_live && (
+                <span className="inline-flex items-center gap-1.5 text-destructive font-medium">
+                  <span
+                    className="size-1.5 rounded-full bg-destructive"
+                    aria-hidden="true"
+                  />
+                  LIVE
+                </span>
+              )}
+              {room.is_locked && (
+                <span
+                  title="Locked room"
+                  className="inline-flex items-center gap-1 text-hand font-medium"
+                >
+                  <Lock className="size-3" />
+                  LOCKED
+                </span>
+              )}
+            </span>
+            <span className="text-muted-foreground">
+              {room.participant_count}{" "}
+              {room.participant_count === 1 ? "PERSON" : "PEOPLE"}
+            </span>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-white/85 px-2.5 py-1 text-[11px] font-medium text-foreground backdrop-blur-sm">
-            <Users className="size-3 text-muted-foreground" />
-            {room.participant_count}
+
+          <h3 className="mt-2 text-[15px] font-semibold tracking-[-0.015em] text-foreground line-clamp-2 leading-snug">
+            {room.title}
+          </h3>
+        </div>
+
+        <div className="mt-3 pt-2.5 border-t border-border flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span className="truncate">
+            {room.creator_name ? `Host · ${room.creator_name}` : "Film club room"}
           </span>
+          {labels.length > 0 && (
+            <span className="font-mono text-[10px] uppercase tracking-wide truncate shrink-0 max-w-[48%] text-right">
+              {labels.slice(0, 2).join(" · ")}
+            </span>
+          )}
         </div>
       </div>
-
-      <div className="p-3.5 md:p-4">
-        <h3 className="text-sm font-medium text-foreground line-clamp-1">
-          {room.title}
-        </h3>
-        <div className="mt-2 flex flex-wrap gap-1">
-          {(room.genres && room.genres.length > 0
-            ? room.genres
-            : room.tags
-          )
-            .slice(0, 3)
-            .map((label, i) => (
-              <Badge key={i} variant="secondary" className="text-[10px]">
-                {label}
-              </Badge>
-            ))}
-        </div>
-      </div>
-    </motion.div>
+    </button>
   );
 }

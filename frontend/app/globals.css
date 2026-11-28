@@ -5,45 +5,49 @@
 :root {
   --font-size: 16px;
 
-  /* Apple-light: gray canvas, white surfaces, hairline rules */
-  --background: #f5f5f7;
-  --foreground: #1d1d1f;
+  /* Silver Gelatin: cool baryta paper, gallery white, silver-halide black, deep pine */
+  --background: #f6f7f8;
+  --foreground: #111214;
   --card: #ffffff;
-  --card-foreground: #1d1d1f;
+  --card-foreground: #111214;
   --popover: #ffffff;
-  --popover-foreground: #1d1d1f;
-  --primary: #0071e3;
+  --popover-foreground: #111214;
+  --primary: #111214;
   --primary-foreground: #ffffff;
-  --secondary: #e8e8ed;
-  --secondary-foreground: #1d1d1f;
-  --muted: #efeff4;
-  --muted-foreground: #6e6e73;
-  --accent: #e8e8ed;
-  --accent-foreground: #1d1d1f;
-  --destructive: #ff3b30;
+  --secondary: #eceef0;
+  --secondary-foreground: #111214;
+  --muted: #eceef0;
+  --muted-foreground: #5e646b;
+  --accent: #e5e8eb;
+  --accent-foreground: #111214;
+  --destructive: #b91c1c;
   --destructive-foreground: #ffffff;
-  --speaking: #34c759;
-  --border: rgba(0, 0, 0, 0.08);
-  --input: rgba(0, 0, 0, 0.1);
+  --speaking: #1f6f54;
+  --hand: #9a6b16;
+  --slate-surface: #111214;
+  --slate-foreground: #f4f5f6;
+  --border: rgba(17, 18, 20, 0.11);
+  --border-strong: rgba(17, 18, 20, 0.24);
+  --input: rgba(17, 18, 20, 0.16);
   --input-background: #ffffff;
-  --switch-background: #e8e8ed;
+  --switch-background: #d8dce0;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
-  --ring: #0071e3;
-  --chart-1: #0071e3;
-  --chart-2: #34c759;
-  --chart-3: #ff9f0a;
-  --chart-4: #af52de;
-  --chart-5: #ff3b30;
-  --radius: 0.75rem;
+  --ring: #111214;
+  --chart-1: #111214;
+  --chart-2: #1f6f54;
+  --chart-3: #9a6b16;
+  --chart-4: #475569;
+  --chart-5: #b91c1c;
+  --radius: 0.25rem;
   --sidebar: #ffffff;
-  --sidebar-foreground: #1d1d1f;
-  --sidebar-primary: #0071e3;
+  --sidebar-foreground: #111214;
+  --sidebar-primary: #111214;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #efeff4;
-  --sidebar-accent-foreground: #1d1d1f;
-  --sidebar-border: rgba(0, 0, 0, 0.08);
-  --sidebar-ring: #0071e3;
+  --sidebar-accent: #eceef0;
+  --sidebar-accent-foreground: #111214;
+  --sidebar-border: rgba(17, 18, 20, 0.11);
+  --sidebar-ring: #111214;
 }
 
 @theme inline {
@@ -64,7 +68,11 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-speaking: var(--speaking);
+  --color-hand: var(--hand);
+  --color-slate-surface: var(--slate-surface);
+  --color-slate-foreground: var(--slate-foreground);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-input-background: var(--input-background);
   --color-switch-background: var(--switch-background);
@@ -74,9 +82,9 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
+  --radius-sm: 2px;
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
   --radius-xl: calc(var(--radius) + 4px);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
@@ -86,9 +94,10 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
-    Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    monospace;
 }
 
 @layer base {
@@ -96,14 +105,48 @@
     @apply border-border outline-ring/50;
   }
 
+  ::selection {
+    background-color: #111214;
+    color: #ffffff;
+  }
+
   body {
     @apply bg-background text-foreground;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
-      Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-family: var(--font-sans);
     font-weight: 400;
+    caret-color: #111214;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
+
+  a {
+    text-underline-offset: 4px;
+  }
+}
+
+/* Custom restrained scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(17, 18, 20, 0.2) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(17, 18, 20, 0.18);
+  border-radius: 3px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(17, 18, 20, 0.32);
 }
 
 @layer base {
@@ -111,15 +154,15 @@
     h1 {
       font-size: var(--text-2xl);
       font-weight: 600;
-      line-height: 1.2;
-      letter-spacing: -0.02em;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
     }
 
     h2 {
       font-size: var(--text-xl);
       font-weight: 600;
-      line-height: 1.25;
-      letter-spacing: -0.015em;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
     }
 
     h3 {
@@ -135,19 +178,19 @@
     }
 
     label {
-      font-size: var(--text-base);
+      font-size: var(--text-sm);
       font-weight: var(--font-weight-medium);
       line-height: 1.5;
     }
 
     button {
-      font-size: var(--text-base);
+      font-size: var(--text-sm);
       font-weight: var(--font-weight-medium);
       line-height: 1.5;
     }
 
     input {
-      font-size: var(--text-base);
+      font-size: var(--text-sm);
       font-weight: var(--font-weight-normal);
       line-height: 1.5;
     }
@@ -156,20 +199,22 @@
 
 html {
   font-size: var(--font-size);
+  scroll-behavior: smooth;
 }
 
-/* Press feedback: respond on the press itself, not the release */
+/* Press feedback: subtle tactile response */
 @layer base {
   button:not(:disabled) {
-    transition: transform 120ms ease-out;
+    transition: transform 120ms ease-out, background-color 150ms ease-out,
+      border-color 150ms ease-out, color 150ms ease-out;
   }
 
   button:not(:disabled):active {
-    transform: scale(0.97);
+    transform: scale(0.985);
   }
 }
 
-/* Radix dialogs materialize: scrim dims, sheet scales in from 0.96 */
+/* Radix dialogs materialize cleanly */
 @keyframes overlay-in {
   from {
     opacity: 0;
@@ -185,39 +230,35 @@ html {
 @keyframes dialog-in {
   from {
     opacity: 0;
-    transform: translate(-50%, -47%) scale(0.96);
+    transform: translate(-50%, -48%) scale(0.98);
   }
 }
 
 @keyframes dialog-out {
   to {
     opacity: 0;
-    transform: translate(-50%, -49%) scale(0.97);
+    transform: translate(-50%, -49%) scale(0.985);
   }
 }
 
 [data-slot="dialog-overlay"][data-state="open"],
 [data-slot="alert-dialog-overlay"][data-state="open"] {
-  animation: overlay-in 200ms ease-out both;
+  animation: overlay-in 180ms ease-out both;
 }
 
 [data-slot="dialog-overlay"][data-state="closed"],
 [data-slot="alert-dialog-overlay"][data-state="closed"] {
-  animation: overlay-out 140ms ease-in both;
+  animation: overlay-out 130ms ease-in both;
 }
 
 [data-slot="dialog-content"][data-state="open"],
 [data-slot="alert-dialog-content"][data-state="open"] {
-  animation: dialog-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: dialog-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 [data-slot="dialog-content"][data-state="closed"],
 [data-slot="alert-dialog-content"][data-state="closed"] {
-  animation: dialog-out 150ms ease-in both;
-}
-
-html {
-  scroll-behavior: smooth;
+  animation: dialog-out 140ms ease-in both;
 }
 
 img {
@@ -245,9 +286,9 @@ img {
   left: 0;
   z-index: 100;
   padding: 0.5rem 1rem;
-  background: #0071e3;
+  background: #111214;
   color: #ffffff;
-  font-weight: 600;
+  font-weight: 500;
   font-size: 0.875rem;
 }
 
