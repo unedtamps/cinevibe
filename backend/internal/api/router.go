@@ -25,7 +25,7 @@ func SetupRouter(cfg *config.Config, pg *postgres.Store) http.Handler {
 	r.Use(chimw.Logger)
 	r.Use(chimw.Recoverer)
 	r.Use(middleware.CORS(middleware.CORSConfig{
-		AllowOrigins:     []string{cfg.FrontendURL, "http://localhost:3000"},
+		AllowOrigins:     []string{cfg.FrontendURL, "http://localhost:3000", "http://127.0.0.1:3000"},
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization"},
 		ExposeHeaders:    []string{"Content-Length"},
@@ -69,6 +69,7 @@ func SetupRouter(cfg *config.Config, pg *postgres.Store) http.Handler {
 
 		api.Get("/auth/google", authHandler.LoginGoogle)
 		api.Get("/auth/google/callback", authHandler.GoogleCallback)
+		api.Get("/movies/popular", movieHandler.Popular)
 
 		api.Group(func(protected chi.Router) {
 			protected.Use(authMW.Required())
