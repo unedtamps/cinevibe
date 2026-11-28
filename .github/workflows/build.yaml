@@ -13,7 +13,6 @@ concurrency:
 
 env:
   BACKEND_IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/cinevibe-backend
-  FRONTEND_IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/cinevibe-frontend
 
 jobs:
   backend:
@@ -22,6 +21,20 @@ jobs:
     permissions:
       contents: read
       packages: write
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: cinevibe
+          POSTGRES_PASSWORD: cinevibe
+          POSTGRES_DB: cinevibe_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd="pg_isready -U cinevibe -d cinevibe_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
     defaults:
       run:
         working-directory: backend
@@ -42,7 +55,11 @@ jobs:
       #     working-directory: backend
 
       - name: Test
-        run: go test -race -coverprofile=coverage.out ./...
+        env:
+          TEST_DATABASE_URL: postgres://cinevibe:cinevibe@127.0.0.1:5433/cinevibe_test?sslmode=disable
+        run: |
+          go test -race -coverprofile=coverage.out ./...
+          go test -tags=integration -race -count=1 -v ./integration
 
       - name: Docker meta
         if: github.event_name == 'push'
@@ -88,7 +105,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
     defaults:
       run:
         working-directory: frontend
@@ -114,45 +130,3 @@ jobs:
 
       - name: Build
         run: npm run build
-
-      - name: Docker meta
-        if: github.event_name == 'push'
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.FRONTEND_IMAGE }}
-          tags: |
-            type=ref,event=branch
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=sha,format=short
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/master' }}
-
-      - name: Login to Docker Hub
-        if: github.event_name == 'push'
-        uses: docker/login-action@v3
-        with:
-          username: ${{ vars.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Set up QEMU
-        if: github.event_name == 'push'
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Docker Buildx
-        if: github.event_name == 'push'
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build and push
-        if: github.event_name == 'push'
-        uses: docker/build-push-action@v6
-        with:
-          context: frontend
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            VITE_API_URL=${{ secrets.VITE_API_URL || secrets.NEXT_PUBLIC_API_URL }}
-            VITE_LIVEKIT_URL=${{ secrets.VITE_LIVEKIT_URL || secrets.NEXT_PUBLIC_LIVEKIT_URL }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
