@@ -51,7 +51,7 @@ func Load() *Config {
 	return &Config{
 		Port:        getEnv("BACKEND_PORT", "8080"),
 		Env:         getEnv("ENV", "development"),
-		DatabaseDSN: getEnv("DATABASE_URL", "postgres://cinevibe:cinevibe@localhost:5432/cinevibe?sslmode=disable"),
+		DatabaseDSN: getEnv("DATABASE_URL", "postgres://cinevibe:cinevibe@localhost:5565/cinevibe?sslmode=disable"),
 		JWT: JWTConfig{
 			Secret:    getEnv("JWT_SECRET", "change-me"),
 			AccessTTL: ttl,
@@ -74,7 +74,7 @@ func Load() *Config {
 				UserInfoURL: getEnv("GOOGLE_USERINFO_URL", "https://www.googleapis.com/oauth2/v2/userinfo"),
 			},
 		},
-		FrontendURL: getEnv("FRONTEND_URL", "http://localhost:3000"),
+		FrontendURL: getEnv("FRONTEND_URL", "http://localhost:3434"),
 		TMDB: TMDBConfig{
 			APIKey:  getEnv("TMDB_API_KEY", ""),
 			BaseURL: getEnv("TMDB_API_URL", "https://api.themoviedb.org/3"),

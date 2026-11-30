@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: cinevibe
       POSTGRES_DB: cinevibe
     ports:
-      - "5432:5432"
+      - "5565:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -56,7 +56,7 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       GOOGLE_REDIRECT_URL: ${GOOGLE_REDIRECT_URL:-http://localhost:8999/api/auth/google/callback}
-      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3434}
       TMDB_API_KEY: ${TMDB_API_KEY}
       TMDB_API_URL: ${TMDB_API_URL:-https://api.themoviedb.org/3}
     depends_on:
@@ -78,7 +78,7 @@ services:
         VITE_API_URL: ${VITE_API_URL}
         VITE_LIVEKIT_URL: ${VITE_LIVEKIT_URL}
     ports:
-      - "3000:3000"
+      - "3434:3434"
     depends_on:
       backend:
         condition: service_healthy

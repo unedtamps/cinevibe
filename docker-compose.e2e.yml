@@ -42,7 +42,7 @@ services:
       GOOGLE_AUTH_URL: http://localhost:8081/google/auth
       GOOGLE_TOKEN_URL: http://stub:8081/google/token
       GOOGLE_USERINFO_URL: http://stub:8081/google/userinfo
-      FRONTEND_URL: http://localhost:3000
+      FRONTEND_URL: http://localhost:3434
       TMDB_API_KEY: e2e-tmdb-key
       TMDB_API_URL: http://stub:8081/tmdb
     depends_on:

@@ -20,15 +20,15 @@ make dev-backend     # backend on :8999, migrations run on boot
 ```bash
 cd frontend
 npm install
-npm run dev          # frontend on :3000
+npm run dev          # frontend on :3434
 ```
 
 `make dev` runs the backend and frontend together. `make compose-up` runs the whole stack in Docker.
 
-Postgres listens on `localhost:5432` (user `cinevibe`, password `cinevibe`, database `cinevibe`):
+Postgres listens on `localhost:5565` (user `cinevibe`, password `cinevibe`, database `cinevibe`):
 
 ```bash
-psql postgres://cinevibe:cinevibe@localhost:5432/cinevibe
+psql postgres://cinevibe:cinevibe@localhost:5565/cinevibe
 ```
 
 ## Configuration

@@ -62,7 +62,7 @@ func TestTrailingSlashRedirect(t *testing.T) {
 func TestCORSPreflight(t *testing.T) {
 	e := newTestEnv(t)
 
-	origin := "http://localhost:3000"
+	origin := "http://localhost:3434"
 	status, headers, body := e.requestFull(http.MethodOptions, "/api/rooms", "", nil, map[string]string{
 		"Origin":                         origin,
 		"Access-Control-Request-Method":  "POST",
@@ -100,7 +100,7 @@ func TestCORSPreflight(t *testing.T) {
 func TestCORSActualRequest(t *testing.T) {
 	e := newTestEnv(t)
 
-	origin := "http://localhost:3000"
+	origin := "http://localhost:3434"
 	status, headers, _ := e.requestFull(http.MethodGet, "/api/health", "", nil, map[string]string{
 		"Origin": origin,
 	})

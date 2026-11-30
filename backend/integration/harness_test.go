@@ -95,7 +95,7 @@ func newTestEnv(t *testing.T) *testEnv {
 			TokenURL:     googleStub.URL + "/token",
 			UserInfoURL:  googleStub.URL + "/userinfo",
 		}},
-		FrontendURL: "http://localhost:3000",
+		FrontendURL: "http://localhost:3434",
 		TMDB: config.TMDBConfig{
 			APIKey:  "integration-tmdb-key",
 			BaseURL: tmdbStub.URL + "/tmdb",

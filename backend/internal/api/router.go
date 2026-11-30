@@ -25,7 +25,7 @@ func SetupRouter(cfg *config.Config, pg *postgres.Store) http.Handler {
 	r.Use(chimw.Logger)
 	r.Use(chimw.Recoverer)
 	r.Use(middleware.CORS(middleware.CORSConfig{
-		AllowOrigins:     []string{cfg.FrontendURL, "http://localhost:3000", "http://127.0.0.1:3000"},
+		AllowOrigins:     []string{cfg.FrontendURL, "http://localhost:3434", "http://127.0.0.1:3434"},
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization"},
 		ExposeHeaders:    []string{"Content-Length"},
